@@ -1,0 +1,4 @@
+#ifndef VELA_DISPATCH_BAND10PRO_H
+#define VELA_DISPATCH_BAND10PRO_H
+#include "fw_3.101.043/symbols.h"
+#endif /* VELA_DISPATCH_BAND10PRO_H */

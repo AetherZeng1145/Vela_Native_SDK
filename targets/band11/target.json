@@ -1,0 +1,54 @@
+{
+  "slug": "band11",
+  "name": "Xiaomi Smart Band 11",
+  "name_zh": "小米手环 11 / 11 NFC",
+  "code": "miwear.watch.q66cn",
+  "compatible_codes": [
+    "miwear.watch.q66cn",
+    "miwear.watch.q66nfc"
+  ],
+  "fw_version": "4.100.155",
+  "fw_file": "miwear.watch.q66cn_v4.100.155_qemu_dump.bin",
+  "fw_hash": "4100155",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 212,
+    "height": 520,
+    "shape": "pill"
+  },
+  "app_abi_version": 3,
+  "memory_map": {
+    "firmware_size": 12293060,
+    "ibus_base": "0x0C0C0000",
+    "call_base": "0x2C0C0000",
+    "rodata_delta": "0x2C0C0000",
+    "data_flash_va": "0x2CC4919C",
+    "sram_data_start": "0x2007DCC8",
+    "sram_data_end": "0x200ADD84"
+  },
+  "capabilities": {
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "has_insmod": false,
+    "has_dlopen": false,
+    "has_lua": true,
+    "has_quickjs": true,
+    "nsh_command_count": 72,
+    "symbol_tier": "verified_core"
+  },
+  "properties": {
+    "ro.build.version": "4.100.155",
+    "ro.product.device.screenshape": "pill-shaped",
+    "ro.product.device.devicetype": "band",
+    "ro.sf.lcd_density": "320",
+    "ro.build.id": "user-4.100.155-cn-202609041500"
+  },
+  "default_fw": "4.100.155",
+  "symbol_counts": {
+    "code": 49,
+    "data": 1
+  }
+}

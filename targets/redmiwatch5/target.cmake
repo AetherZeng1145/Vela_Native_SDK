@@ -1,0 +1,37 @@
+# Auto-generated Vela Native SDK target configuration for REDMI Watch 5 (miwear.watch.o65)
+set(VELA_TARGET_SLUG "redmiwatch5")
+set(VELA_TARGET_NAME "REDMI Watch 5")
+set(VELA_TARGET_CODE "miwear.watch.o65")
+set(VELA_TARGET_CHIP "BES2700iMP")
+set(VELA_TARGET_CPU "cortex-m33")
+set(VELA_TARGET_FPU "fpv5-sp-d16")
+set(VELA_TARGET_FLOAT_ABI "hard")
+set(VELA_TARGET_LOADER "insmod")
+set(VELA_TARGET_ELF_TYPE "ET_REL")
+set(VELA_TARGET_DEFAULT_FW "3.100.105")
+set(VELA_TARGET_APP_ABI 2)
+set(VELA_SCREEN_W 432)
+set(VELA_SCREEN_H 514)
+set(VELA_SCREEN_SHAPE "rect")
+
+set(VELA_TARGET_COMPILE_OPTIONS
+    -mcpu=cortex-m33
+    -mthumb
+    -mfloat-abi=hard
+    -mfpu=fpv5-sp-d16
+    -ffreestanding
+    -fno-common
+    -fno-builtin
+    -nostdlib
+    -fno-jump-tables
+    -fno-stack-protector
+    -fno-unwind-tables
+    -fno-asynchronous-unwind-tables
+    -fdata-sections
+    -fno-function-sections
+    -DVELA_TARGET_REDMIWATCH5=1
+    -DVELA_FW_VERSION=3100105
+    -DVELA_APP_ABI_VERSION=2
+    -DVELA_SCREEN_W=432
+    -DVELA_SCREEN_H=514
+)

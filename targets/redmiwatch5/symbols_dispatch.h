@@ -1,0 +1,4 @@
+#ifndef VELA_DISPATCH_REDMIWATCH5_H
+#define VELA_DISPATCH_REDMIWATCH5_H
+#include "fw_3.100.105/symbols.h"
+#endif /* VELA_DISPATCH_REDMIWATCH5_H */

@@ -1,0 +1,13 @@
+# Build & tool caches
+build/
+dist/
+**/build/
+__pycache__/
+*.pyc
+
+# Large downloaded firmwares, LVGL upstream source & portable toolchain binaries
+firmware/
+simulator/lvgl/
+toolchains/
+.vnap_tmp/
+**/.vnap_tmp/

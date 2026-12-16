@@ -1,0 +1,163 @@
+[
+  {
+    "slug": "band10pro",
+    "name": "Xiaomi Smart Band 10 Pro",
+    "name_zh": "小米手环 10 Pro / 10 Pro 陶瓷版",
+    "code": "miwear.watch.p67cn",
+    "compatible_codes": [
+      "miwear.watch.p67cn",
+      "miwear.watch.p67tc"
+    ],
+    "fw_version": "3.101.043",
+    "fw_file": "miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin",
+    "fw_hash": "a4ce8564",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 336,
+      "height": 480,
+      "shape": "rect"
+    },
+    "app_abi_version": 2,
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_full",
+    "code_symbols": 102,
+    "data_symbols": 5
+  },
+  {
+    "slug": "redmiwatch6",
+    "name": "REDMI Watch 6",
+    "name_zh": "红米手表 6",
+    "code": "miwear.watch.p65",
+    "compatible_codes": [
+      "miwear.watch.p65"
+    ],
+    "fw_version": "3.100.043",
+    "fw_file": "miwear.watch.p65_v3.100.043_full_662aa7db.bin",
+    "fw_hash": "662aa7db",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 432,
+      "height": 514,
+      "shape": "rect"
+    },
+    "app_abi_version": 2,
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 37,
+    "data_symbols": 0
+  },
+  {
+    "slug": "redmiwatch5",
+    "name": "REDMI Watch 5",
+    "name_zh": "红米手表 5",
+    "code": "miwear.watch.o65",
+    "compatible_codes": [
+      "miwear.watch.o65"
+    ],
+    "fw_version": "3.100.105",
+    "fw_file": "miwear.watch.o65_v3.100.105_full_987d7afe.bin",
+    "fw_hash": "987d7afe",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 432,
+      "height": 514,
+      "shape": "rect"
+    },
+    "app_abi_version": 2,
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 42,
+    "data_symbols": 0
+  },
+  {
+    "slug": "band11",
+    "name": "Xiaomi Smart Band 11",
+    "name_zh": "小米手环 11 / 11 NFC",
+    "code": "miwear.watch.q66cn",
+    "compatible_codes": [
+      "miwear.watch.q66cn",
+      "miwear.watch.q66nfc"
+    ],
+    "fw_version": "4.100.155",
+    "fw_file": "miwear.watch.q66cn_v4.100.155_qemu_dump.bin",
+    "fw_hash": "4100155",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 212,
+      "height": 520,
+      "shape": "pill"
+    },
+    "app_abi_version": 3,
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 49,
+    "data_symbols": 1
+  },
+  {
+    "slug": "band10",
+    "name": "Xiaomi Smart Band 10",
+    "name_zh": "小米手环 10 / 10 NFC / 陶瓷版 / 耀影金",
+    "code": "miwear.watch.o66cn",
+    "compatible_codes": [
+      "miwear.watch.o66cn",
+      "miwear.watch.o66nfc",
+      "miwear.watch.o66tc",
+      "miwear.watch.o66lj"
+    ],
+    "fw_version": "3.1.33",
+    "fw_file": "miwear.watch.o66cn_v3.1.33_full_1426746f.bin",
+    "fw_hash": "1426746f",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 212,
+      "height": 520,
+      "shape": "pill"
+    },
+    "app_abi_version": 2,
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 51,
+    "data_symbols": 1
+  },
+  {
+    "slug": "band9pro",
+    "name": "Xiaomi Smart Band 9 Pro",
+    "name_zh": "小米手环 9 Pro",
+    "code": "miwear.watch.n67cn",
+    "compatible_codes": [
+      "miwear.watch.n67cn"
+    ],
+    "fw_version": "3.1.190",
+    "fw_file": "miwear.watch.n67cn_v3.1.190_full_77174e6a.bin",
+    "fw_hash": "77174e6a",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 336,
+      "height": 480,
+      "shape": "rect"
+    },
+    "app_abi_version": 4,
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 48,
+    "data_symbols": 1
+  }
+]

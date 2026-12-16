@@ -1,0 +1,53 @@
+{
+  "slug": "redmiwatch5",
+  "name": "REDMI Watch 5",
+  "name_zh": "红米手表 5",
+  "code": "miwear.watch.o65",
+  "compatible_codes": [
+    "miwear.watch.o65"
+  ],
+  "fw_version": "3.100.105",
+  "fw_file": "miwear.watch.o65_v3.100.105_full_987d7afe.bin",
+  "fw_hash": "987d7afe",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 432,
+    "height": 514,
+    "shape": "rect"
+  },
+  "app_abi_version": 2,
+  "memory_map": {
+    "firmware_size": 7821144,
+    "ibus_base": "0x0C080000",
+    "call_base": "0x0C080000",
+    "rodata_delta": "0x3BFF1CB8",
+    "data_flash_va": "0x2C7F55F0",
+    "sram_data_start": "0x20155C24",
+    "sram_data_end": "0x20155C24"
+  },
+  "capabilities": {
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "has_insmod": true,
+    "has_dlopen": false,
+    "has_lua": false,
+    "has_quickjs": true,
+    "nsh_command_count": 75,
+    "symbol_tier": "verified_core"
+  },
+  "properties": {
+    "ro.build.version": "3.100.105",
+    "ro.build.id": "3.100.105",
+    "ro.product.device.devicetype": "watch",
+    "ro.product.device.screenshape": "rect",
+    "ro.product.device.screendensity": "2"
+  },
+  "default_fw": "3.100.105",
+  "symbol_counts": {
+    "code": 42,
+    "data": 0
+  }
+}

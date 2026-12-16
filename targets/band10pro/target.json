@@ -1,0 +1,55 @@
+{
+  "slug": "band10pro",
+  "name": "Xiaomi Smart Band 10 Pro",
+  "name_zh": "小米手环 10 Pro / 10 Pro 陶瓷版",
+  "code": "miwear.watch.p67cn",
+  "compatible_codes": [
+    "miwear.watch.p67cn",
+    "miwear.watch.p67tc"
+  ],
+  "fw_version": "3.101.043",
+  "fw_file": "miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin",
+  "fw_hash": "a4ce8564",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 336,
+    "height": 480,
+    "shape": "rect"
+  },
+  "app_abi_version": 2,
+  "memory_map": {
+    "firmware_size": 13795728,
+    "ibus_base": "0x0C0C0000",
+    "call_base": "0x2C0C0000",
+    "rodata_delta": "0x2C0C0000",
+    "data_flash_va": "0x2CDC40E8",
+    "sram_data_start": "0x200C7A70",
+    "sram_data_end": "0x200EB9AC"
+  },
+  "capabilities": {
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "has_insmod": true,
+    "has_dlopen": false,
+    "has_lua": true,
+    "has_quickjs": true,
+    "nsh_command_count": 76,
+    "symbol_tier": "verified_full"
+  },
+  "properties": {
+    "ro.build.version": "3.101.043",
+    "ro.build.customer_version": "CONBINE_LTALM078_T3.101.043_08041658",
+    "ro.product.device.screenshape": "rect",
+    "ro.product.device.devicetype": "band",
+    "ro.sf.lcd_density": "336",
+    "ro.build.id": "CONBINE_LTALM078_T3.101.043"
+  },
+  "default_fw": "3.101.043",
+  "symbol_counts": {
+    "code": 102,
+    "data": 5
+  }
+}

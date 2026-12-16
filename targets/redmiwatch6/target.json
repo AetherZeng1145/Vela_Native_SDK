@@ -1,0 +1,53 @@
+{
+  "slug": "redmiwatch6",
+  "name": "REDMI Watch 6",
+  "name_zh": "红米手表 6",
+  "code": "miwear.watch.p65",
+  "compatible_codes": [
+    "miwear.watch.p65"
+  ],
+  "fw_version": "3.100.043",
+  "fw_file": "miwear.watch.p65_v3.100.043_full_662aa7db.bin",
+  "fw_hash": "662aa7db",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 432,
+    "height": 514,
+    "shape": "rect"
+  },
+  "app_abi_version": 2,
+  "memory_map": {
+    "firmware_size": 11793540,
+    "ibus_base": "0x0C0C0000",
+    "call_base": "0x0C0C0000",
+    "rodata_delta": "0x3BFD023C",
+    "data_flash_va": "0x2CBFF308",
+    "sram_data_start": "0x2019E724",
+    "sram_data_end": "0x2019E728"
+  },
+  "capabilities": {
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "has_insmod": true,
+    "has_dlopen": false,
+    "has_lua": true,
+    "has_quickjs": true,
+    "nsh_command_count": 72,
+    "symbol_tier": "verified_core"
+  },
+  "properties": {
+    "ro.build.version": "3.100.043",
+    "ro.build.id": "3.100.043",
+    "ro.product.device.devicetype": "watch",
+    "ro.product.device.screenshape": "rect",
+    "ro.sf.lcd_density": "320"
+  },
+  "default_fw": "3.100.043",
+  "symbol_counts": {
+    "code": 37,
+    "data": 0
+  }
+}
