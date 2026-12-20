@@ -322,18 +322,43 @@ static inline void lv_obj_align(lv_obj_t *obj, lv_align_t align, int32_t x_ofs, 
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_TEXT_ALIGN
 #  define lv_obj_set_style_text_align   VELA_THUMB_FN(lv_obj_set_style_text_align_t, VELA_ADDR_LV_OBJ_SET_STYLE_TEXT_ALIGN)
+#elif defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
+static inline void lv_obj_set_style_text_align(lv_obj_t *obj, uint8_t value, uint32_t selector)
+{
+    lv_obj_set_local_style_prop(obj, 0x5Eu, (uint32_t)value, selector);
+}
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_BG_COLOR
 #  define lv_obj_set_style_bg_color     VELA_THUMB_FN(lv_obj_set_style_bg_color_t, VELA_ADDR_LV_OBJ_SET_STYLE_BG_COLOR)
+#elif defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
+static inline void lv_obj_set_style_bg_color(lv_obj_t *obj, lv_color_t color, lv_style_selector_t selector)
+{
+    lv_obj_set_local_style_prop(obj, 0x1Cu, (uint32_t)(color & 0x00FFFFFFu), selector);
+}
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_BG_OPA
 #  define lv_obj_set_style_bg_opa       VELA_THUMB_FN(lv_obj_set_style_bg_opa_t, VELA_ADDR_LV_OBJ_SET_STYLE_BG_OPA)
+#elif defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
+static inline void lv_obj_set_style_bg_opa(lv_obj_t *obj, lv_opa_t opa, lv_style_selector_t selector)
+{
+    lv_obj_set_local_style_prop(obj, 0x1Du, (uint32_t)opa, selector);
+}
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_TEXT_COLOR
 #  define lv_obj_set_style_text_color   VELA_THUMB_FN(lv_obj_set_style_text_color_t, VELA_ADDR_LV_OBJ_SET_STYLE_TEXT_COLOR)
+#elif defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
+static inline void lv_obj_set_style_text_color(lv_obj_t *obj, lv_color_t color, lv_style_selector_t selector)
+{
+    lv_obj_set_local_style_prop(obj, 0x58u, (uint32_t)(color & 0x00FFFFFFu), selector);
+}
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_RADIUS
 #  define lv_obj_set_style_radius       VELA_THUMB_FN(lv_obj_set_style_radius_t, VELA_ADDR_LV_OBJ_SET_STYLE_RADIUS)
+#elif defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
+static inline void lv_obj_set_style_radius(lv_obj_t *obj, lv_coord_t value, lv_style_selector_t selector)
+{
+    lv_obj_set_local_style_prop(obj, 0x0Cu, (uint32_t)value, selector);
+}
 #endif
 #ifdef VELA_ADDR_LV_OBJ_SET_STYLE_PAD_LEFT
 #  define lv_obj_set_style_pad_left     VELA_THUMB_FN(lv_obj_set_style_pad_t, VELA_ADDR_LV_OBJ_SET_STYLE_PAD_LEFT)

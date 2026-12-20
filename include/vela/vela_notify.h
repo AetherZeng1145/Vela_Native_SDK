@@ -4,6 +4,43 @@
 #include "vela_types.h"
 #include "vela_platform.h"
 
+#if defined(VELA_APP_ABI_VERSION) && (VELA_APP_ABI_VERSION == 5)
+typedef struct vela_notification_msg_s {
+    uint64_t message_id;        /* +0x00 */
+    uint32_t repeat_count;      /* +0x08 */
+    char    *title;             /* +0x0C */
+    char    *source;            /* +0x10 */
+    char    *body;              /* +0x14 */
+    char    *auxiliary_text;    /* +0x18 */
+    char    *field_1c;          /* +0x1C */
+    char    *large_icon_path;   /* +0x20 */
+    char    *small_icon_path;   /* +0x24 */
+    char    *extension_text_40; /* +0x28 */
+    uint32_t field_2c;          /* +0x2C */
+    uint64_t timestamp;         /* +0x30 (64-bit in Vela 4.103+) */
+    uint32_t field_38;          /* +0x38 */
+    uint8_t  color_rgb[4];      /* +0x3C */
+    void    *action_callback;   /* +0x40 */
+    uint32_t field_44;          /* +0x44 */
+    uint32_t field_48;          /* +0x48 */
+    uint32_t field_4c;          /* +0x4C */
+    void    *open_callback;     /* +0x50 */
+    void    *destroy_callback;  /* +0x54 */
+    uint32_t field_58;          /* +0x58 */
+    uint32_t field_5c;          /* +0x5C */
+    uint32_t field_60;          /* +0x60 */
+    uint8_t  field_64;          /* +0x64 */
+    uint8_t  start_reminder;    /* +0x65 */
+    uint8_t  field_66;          /* +0x66 */
+    uint8_t  flags_67;          /* +0x67 */
+    void    *callback_data;     /* +0x68 */
+    uint32_t field_6c;          /* +0x6C */
+} vela_notification_msg_t;
+
+#if !defined(VELA_SIMULATOR)
+_Static_assert(sizeof(vela_notification_msg_t) == 0x70, "vela_notification_msg_t must be 0x70 bytes in ABI v5");
+#endif
+#else
 typedef struct vela_notification_msg_s {
     uint64_t message_id;        /* +0x00 */
     uint32_t repeat_count;      /* +0x08 */
@@ -53,6 +90,7 @@ _Static_assert(sizeof(vela_notification_msg_t) == 0x60, "vela_notification_msg_t
 
 #if !defined(VELA_SIMULATOR)
 _Static_assert(sizeof(vela_notification_msg_t) == 0x58, "vela_notification_msg_t must be 0x58 bytes");
+#endif
 #endif
 #endif
 

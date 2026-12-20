@@ -10,6 +10,7 @@
  *   v1: 0x2C / 0x70 (Vela 2 / early Vela 3)
  *   v2: 0x40 / 0x74 (Vela 3: Band 10 Pro, REDMI Watch 5/6, Band 9 Pro, Band 10)
  *   v3: 0x50 / 0x78 (Vela 4: Band 11)
+ *   v5: 0x54 / 0xA8 (Vela 4.103+: Band 10 Pro OS4)
  * ============================================================================ */
 
 typedef int (*miwear_page_cb_t)(void *page, lv_obj_t *root, void *data);
@@ -198,6 +199,65 @@ typedef struct miwear_page_v3_s {
 _Static_assert(sizeof(miwear_page_v3_t) == 0x78, "miwear_page_v3_t must be 0x78 bytes");
 #endif
 
+typedef struct miwear_app_v5_s {
+    void     *list_next;                /* +0x00 */
+    void     *list_prev;                /* +0x04 */
+    void     *field_8;                  /* +0x08 */
+    char     *name;                     /* +0x0C */
+    char     *icon;                     /* +0x10 */
+    uint16_t  app_id;                   /* +0x14 */
+    uint8_t   flags;                    /* +0x16 */
+    uint8_t   field_17;                 /* +0x17 */
+    uint8_t   field_18;                 /* +0x18 */
+    uint8_t   _pad_19[3];               /* +0x19 */
+    char     *str_1c;                   /* +0x1C */
+    char     *str_20;                   /* +0x20 */
+    char    *(*app_get_name)(void);     /* +0x24 */
+    uint32_t  field_28;                 /* +0x28 */
+    int      (*on_recover)(const char *);   /* +0x2C */
+    int      (*on_uninstall)(const char *); /* +0x30 */
+    uint32_t  field_34;                 /* +0x34 */
+    uint32_t  field_38;                 /* +0x38 */
+    void     *pages_array;              /* +0x3C */
+    uint32_t  field_40;                 /* +0x40 */
+    uint32_t  field_44;                 /* +0x44 */
+    uint32_t  field_48;                 /* +0x48 */
+    uint32_t  field_4c;                 /* +0x4C */
+    uint32_t  field_50;                 /* +0x50 */
+} miwear_app_v5_t;
+#if !defined(VELA_SIMULATOR)
+_Static_assert(sizeof(miwear_app_v5_t) == 0x54, "miwear_app_v5_t must be 0x54 bytes");
+#endif
+
+typedef struct miwear_page_v5_s {
+    void      *parent_descriptor;       /* +0x00 */
+    uint8_t    _pad_4[0x0C];            /* +0x04 */
+    char      *page_name;               /* +0x10 */
+    uint16_t   page_id;                 /* +0x14 */
+    uint16_t   app_id;                  /* +0x16 */
+    uint16_t   flags;                   /* +0x18 */
+    uint8_t    _pad_1a[0x12];           /* +0x1A */
+    uint8_t    lifecycle_state;         /* +0x2C */
+    uint8_t    layer;                   /* +0x2D */
+    uint8_t    _pad_2e[6];              /* +0x2E */
+    void      *activity_context;        /* +0x34 */
+    lv_obj_t  *root_object;             /* +0x38 */
+    void      *on_signal;               /* +0x3C */
+    uint8_t    _pad_40[0x14];           /* +0x40 */
+    miwear_page_cb_t on_create;         /* +0x54 */
+    miwear_page_cb_t on_resume;         /* +0x58 */
+    miwear_page_cb_t on_newdata;        /* +0x5C */
+    miwear_page_cb_t on_start;          /* +0x60 */
+    miwear_page_cb_t on_pause;          /* +0x64 */
+    miwear_page_cb_t on_stop;           /* +0x68 */
+    void      *on_stop_ext;             /* +0x6C */
+    miwear_page_cb_t on_destroy;        /* +0x70 */
+    uint8_t    _pad_74[0x34];           /* +0x74 */
+} miwear_page_v5_t;
+#if !defined(VELA_SIMULATOR)
+_Static_assert(sizeof(miwear_page_v5_t) == 0xA8, "miwear_page_v5_t must be 0xA8 bytes");
+#endif
+
 #if defined(VELA_APP_ABI_VERSION) && (VELA_APP_ABI_VERSION == 1)
 typedef miwear_app_v1_t  miwear_app_t;
 typedef miwear_page_v1_t miwear_page_t;
@@ -208,6 +268,10 @@ typedef miwear_page_v3_t miwear_page_t;
 /* Hybrid Vela 3 early ABI (Band 9 Pro): app_v2 (0x3C/0x40B) + page_v1 (0x70B) */
 typedef miwear_app_v2_t  miwear_app_t;
 typedef miwear_page_v1_t miwear_page_t;
+#elif defined(VELA_APP_ABI_VERSION) && (VELA_APP_ABI_VERSION == 5)
+/* Vela 4.103+ ABI (Band 10 Pro OS4): app_v5 (0x54B) + page_v5 (0xA8B) */
+typedef miwear_app_v5_t  miwear_app_t;
+typedef miwear_page_v5_t miwear_page_t;
 #else
 typedef miwear_app_v2_t  miwear_app_t;
 typedef miwear_page_v2_t miwear_page_t;
@@ -254,6 +318,17 @@ typedef int (*vela_app_lookup_t)(uint16_t app_id);
 
 #  ifdef VELA_ADDR_APP_LAUNCHER_ADD
 #    define app_launcher_add      VELA_THUMB_FN(vela_app_launcher_add_t, VELA_ADDR_APP_LAUNCHER_ADD)
+#  elif defined(VELA_ADDR_LAUNCHER_GET_DB) && defined(VELA_ADDR_LAUNCHER_DB_ADD_APP)
+typedef void *(*vela_launcher_get_db_t)(void);
+typedef int   (*vela_launcher_db_add_app_t)(void *db, uint16_t app_id);
+static inline int _vela_inline_os4_app_launcher_add(uint16_t app_id)
+{
+    void *db = VELA_THUMB_FN(vela_launcher_get_db_t, VELA_ADDR_LAUNCHER_GET_DB)();
+    if (!db) return -1;
+    int ok = VELA_THUMB_FN(vela_launcher_db_add_app_t, VELA_ADDR_LAUNCHER_DB_ADD_APP)(db, app_id);
+    return ok ? 0 : -2;
+}
+#    define app_launcher_add(id)  _vela_inline_os4_app_launcher_add((id))
 #  elif defined(VELA_ADDR_LAUNCHER_CREATE_ITEM) && defined(VELA_ADDR_LAUNCHER_INSERT_ITEM) && defined(VELA_ADDR_APP_LOOKUP)
 typedef void *(*vela_launcher_create_item_t)(void *app);
 typedef void  (*vela_launcher_insert_item_t)(void *item);

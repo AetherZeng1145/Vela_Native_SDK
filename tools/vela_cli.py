@@ -222,19 +222,18 @@ def cmd_build(args):
     env["TMP"] = str(tmp_dir)
     env["TMPDIR"] = str(tmp_dir)
 
-    cmake_exe = shutil.which("cmake")
-    ninja_exe = shutil.which("ninja")
-    if not cmake_exe:
-        # Check Python Scripts folder
-        py_scripts = Path(sys.executable).parent / "Scripts"
-        cmake_exe = str(py_scripts / "cmake.exe")
-        ninja_exe = str(py_scripts / "ninja.exe")
+    py_scripts = Path(sys.executable).parent / "Scripts"
+    env["PATH"] = str(py_scripts) + os.pathsep + env.get("PATH", "")
+
+    cmake_exe = shutil.which("cmake", path=env["PATH"]) or str(py_scripts / "cmake.exe")
+    ninja_exe = shutil.which("ninja", path=env["PATH"]) or str(py_scripts / "ninja.exe")
 
     cfg_cmd = [
         cmake_exe,
         "-G", "Ninja",
         f"-DCMAKE_MAKE_PROGRAM={ninja_exe}",
         f"-DCMAKE_TOOLCHAIN_FILE={CMAKE_TOOLCHAIN}",
+        f"-DPython3_EXECUTABLE={sys.executable}",
         f"-DVELA_SDK_ROOT={ROOT}",
         f"-DVELA_TARGET={target}",
         "-S", str(src_dir),
@@ -268,25 +267,30 @@ def cmd_package(args):
     caps = tmeta["capabilities"]
     has_insmod = caps.get("has_insmod", False)
     has_lua = caps.get("has_lua", False)
+    has_lua_os_exec = caps.get("has_lua_os_execute", has_lua)
 
-    # Create Lua watchface installer project layout:
-    #   <out>/<mod_name>.elf                  (for NSH direct push)
-    #   <out>/watchface/app/lua/<mod>_<fw>.elf
-    #   <out>/watchface/app/lua/main.lua      (firmware-locked Lua installer UI)
-    #   <out>/watchface/module.fprj           (EasyFace / Mi Watchface project descriptor)
-    #   <out>/DEPLOY.md
-    wf_lua_dir = out_dir / "watchface" / "app" / "lua"
-    wf_lua_dir.mkdir(parents=True, exist_ok=True)
-
-    tagged_elf_name = f"{mod_name}_{fw_ver}.elf"
+    out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(elf_path, out_dir / elf_path.name)
-    shutil.copy2(elf_path, wf_lua_dir / tagged_elf_name)
     default_icon = ROOT / "assets" / "vela_app_icon.png"
     if default_icon.exists():
         shutil.copy2(default_icon, out_dir / "vela_app_icon.png")
-        shutil.copy2(default_icon, wf_lua_dir / "vela_app_icon.png")
 
-    lua_loader = f"""-- ============================================================================
+    tagged_elf_name = f"{mod_name}_{fw_ver}.elf"
+    if has_lua_os_exec:
+        # Create Lua watchface installer project layout:
+        #   <out>/<mod_name>.elf                  (for NSH direct push)
+        #   <out>/watchface/app/lua/<mod>_<fw>.elf
+        #   <out>/watchface/app/lua/main.lua      (firmware-locked Lua installer UI)
+        #   <out>/watchface/module.fprj           (EasyFace / Mi Watchface project descriptor)
+        #   <out>/DEPLOY.md
+        wf_lua_dir = out_dir / "watchface" / "app" / "lua"
+        wf_lua_dir.mkdir(parents=True, exist_ok=True)
+
+        shutil.copy2(elf_path, wf_lua_dir / tagged_elf_name)
+        if default_icon.exists():
+            shutil.copy2(default_icon, wf_lua_dir / "vela_app_icon.png")
+
+        lua_loader = f"""-- ============================================================================
 -- Auto-generated Xiaomi Vela Native SDK -- Lua Watchface Installer
 -- App      : {mod_name}
 -- Target   : {tmeta['name']} ({tmeta['code']})
@@ -385,23 +389,23 @@ if matched_elf then
     end)
 end
 """
-    (wf_lua_dir / "main.lua").write_text(lua_loader, encoding="utf-8")
+        (wf_lua_dir / "main.lua").write_text(lua_loader, encoding="utf-8")
 
-    fprj = {
-        "name": f"{mod_name}_installer",
-        "title": f"{mod_name} Native Installer",
-        "target": tmeta["slug"],
-        "device_code": tmeta["code"],
-        "compatible_codes": tmeta.get("compatible_codes", [tmeta["code"]]),
-        "fw_version": fw_ver,
-        "fw_hash": fw_hash,
-        "screen": {"width": scr_w, "height": scr_h, "shape": tmeta["screen"]["shape"]},
-        "entry": "app/lua/main.lua",
-        "payload": f"app/lua/{tagged_elf_name}",
-    }
-    (out_dir / "watchface" / "module.fprj").write_text(
-        json.dumps(fprj, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+        fprj = {
+            "name": f"{mod_name}_installer",
+            "title": f"{mod_name} Native Installer",
+            "target": tmeta["slug"],
+            "device_code": tmeta["code"],
+            "compatible_codes": tmeta.get("compatible_codes", [tmeta["code"]]),
+            "fw_version": fw_ver,
+            "fw_hash": fw_hash,
+            "screen": {"width": scr_w, "height": scr_h, "shape": tmeta["screen"]["shape"]},
+            "entry": "app/lua/main.lua",
+            "payload": f"app/lua/{tagged_elf_name}",
+        }
+        (out_dir / "watchface" / "module.fprj").write_text(
+            json.dumps(fprj, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
 
     warnings = []
     if not has_insmod:
@@ -414,7 +418,39 @@ end
             f"> **注意**：`{tmeta['name']}` (`{fw_file}`) 包含 `insmod` 但未包含 Lua 5.4 运行时，"
             "请直接使用下方 **方式 A（NSH 命令行加载）**。"
         )
+    elif has_insmod and has_lua and not has_lua_os_exec:
+        warnings.append(
+            f"> **注意**：`{tmeta['name']}` (`{fw_file}`) 的 OS4 Lua 表盘已移除 `os.execute`，"
+            "因此本包**不生成**依赖 `os.execute` 的 Lua 表盘安装器；请仅使用下方 **方式 A（NSH `insmod` 加载）**。"
+        )
     warn_block = ("\n" + "\n\n".join(warnings) + "\n") if warnings else ""
+
+    method_b_md = ""
+    if has_lua_os_exec:
+        method_b_md = f"""
+## 方式 B：Lua 表盘安装器（免拆机，适合支持 Lua + insmod 的设备）
+
+本目录的 `watchface/` 文件夹已自动生成完整表盘安装器工程：
+
+```text
+watchface/
+├── module.fprj
+└── app/lua/
+    ├── main.lua                # 自动校验 ro.build.version，点击 INSTALL & RUN 执行 insmod
+    └── {tagged_elf_name}       # 绑定 fw {fw_ver} 的 ARM Thumb-2 {caps['elf_type']} 模块
+```
+
+1. 使用社区表盘工具（如 EasyFace）将 `watchface/` 打包为 `.bin` 表盘文件。
+2. 通过小米运动健康（自定义表盘）或社区表盘工具安装到设备并切换为当前表盘。
+3. 在表盘界面确认版本号显示为绿色，点击 **INSTALL & RUN**；加载成功后即可在系统应用列表中打开。
+4. 若设备重启（`/data` 文件保留但内存模块需重载），再次切回该表盘点击 **INSTALL & RUN** 即可。
+"""
+    else:
+        method_b_md = """
+## 方式 B：Lua 表盘安装器（当前目标不支持）
+
+该固件版本未开放 Lua 表盘 `os.execute`，为避免提供无效安装器，本包仅包含 NSH 部署所需的 `.elf`、图标和说明文档。
+"""
 
     deploy_md = f"""# 部署 `{elf_path.name}` 到 {tmeta.get('name_zh', tmeta['name'])}
 
@@ -422,7 +458,7 @@ end
 - **绑定全量固件**：`{fw_file}`（`ro.build.version = {ro_ver}`，hash `{fw_hash}`）
 - **芯片与 ABI**：`{tmeta['chip']}`（`{tmeta['cpu']}` / `-mfloat-abi={tmeta['float_abi']} -mfpu={tmeta['fpu']}`）
 - **屏幕规格**：`{scr_w}x{scr_h}`（`{tmeta['screen']['shape']}`）
-- **固件能力**：`loader={caps['loader']}`、`elf_type={caps['elf_type']}`、`has_lua={has_lua}`
+- **固件能力**：`loader={caps['loader']}`、`elf_type={caps['elf_type']}`、`has_lua={has_lua}`、`has_lua_os_execute={has_lua_os_exec}`
 {warn_block}
 ---
 
@@ -442,30 +478,18 @@ nsh> lsmod
 # 3. 卸载模块（热更新前先卸载）
 nsh> rmmod {mod_name}
 ```
-
-## 方式 B：Lua 表盘安装器（免拆机，适合支持 Lua + insmod 的设备）
-
-本目录的 `watchface/` 文件夹已自动生成完整表盘安装器工程：
-
-```text
-watchface/
-├── module.fprj
-└── app/lua/
-    ├── main.lua                # 自动校验 ro.build.version，点击 INSTALL & RUN 执行 insmod
-    └── {tagged_elf_name}       # 绑定 fw {fw_ver} 的 ARM Thumb-2 {caps['elf_type']} 模块
-```
-
-1. 使用社区表盘工具（如 EasyFace）将 `watchface/` 打包为 `.bin` 表盘文件。
-2. 通过小米运动健康（自定义表盘）或社区表盘工具安装到设备并切换为当前表盘。
-3. 在表盘界面确认版本号显示为绿色，点击 **INSTALL & RUN**；加载成功后即可在系统应用列表中打开。
-4. 若设备重启（`/data` 文件保留但内存模块需重载），再次切回该表盘点击 **INSTALL & RUN** 即可。
-"""
+{method_b_md}"""
     (out_dir / "DEPLOY.md").write_text(deploy_md, encoding="utf-8")
-    print(f"Packaged NSH ELF + Lua Watchface Installer in: {out_dir}")
+    if has_lua_os_exec:
+        print(f"Packaged NSH ELF + Lua Watchface Installer in: {out_dir}")
+    else:
+        print(f"Packaged NSH-only ELF bundle in: {out_dir} (Lua os.execute unavailable)")
     if not has_insmod:
         print(f"  [NOTE] Stock retail firmware for '{target}' does not include `insmod`.")
     elif not has_lua:
         print(f"  [NOTE] Stock retail firmware for '{target}' has `insmod` but no Lua 5.4; use NSH deployment.")
+    elif not has_lua_os_exec:
+        print(f"  [NOTE] Stock retail firmware for '{target}' strips Lua watchface `os.execute`; use NSH `insmod` deployment only.")
 
 
 def cmd_analyze(args):
@@ -500,19 +524,21 @@ def cmd_sim(args):
     mingw_bin = str(Path(gcc_exe).parent)
 
     env = os.environ.copy()
-    env["PATH"] = mingw_bin + os.pathsep + env.get("PATH", "")
+    py_scripts = Path(sys.executable).parent / "Scripts"
+    env["PATH"] = mingw_bin + os.pathsep + str(py_scripts) + os.pathsep + env.get("PATH", "")
     env["TEMP"] = str(tmp_dir)
     env["TMP"] = str(tmp_dir)
     env["TMPDIR"] = str(tmp_dir)
 
-    cmake_exe = shutil.which("cmake") or str(Path(sys.executable).parent / "Scripts" / "cmake.exe")
-    ninja_exe = shutil.which("ninja") or str(Path(sys.executable).parent / "Scripts" / "ninja.exe")
+    cmake_exe = shutil.which("cmake", path=env["PATH"]) or str(py_scripts / "cmake.exe")
+    ninja_exe = shutil.which("ninja", path=env["PATH"]) or str(py_scripts / "ninja.exe")
 
     cfg_cmd = [
         cmake_exe,
         "-G", "Ninja",
         f"-DCMAKE_MAKE_PROGRAM={ninja_exe}",
         f"-DCMAKE_C_COMPILER={gcc_exe}",
+        f"-DPython3_EXECUTABLE={sys.executable}",
         f"-DVELA_SDK_ROOT={ROOT}",
         f"-DVELA_TARGET={target}",
         "-DVELA_BUILD_SIMULATOR=ON",

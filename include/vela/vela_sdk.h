@@ -28,7 +28,7 @@
 #if defined(VELA_SIMULATOR) || defined(VELA_ADDR_LV_BTN_CREATE)
 #  define VELA_HAS_LV_BTN 1
 #endif
-#if defined(VELA_SIMULATOR) || defined(VELA_ADDR_LV_OBJ_SET_STYLE_BG_COLOR)
+#if defined(VELA_SIMULATOR) || defined(VELA_ADDR_LV_OBJ_SET_STYLE_BG_COLOR) || defined(VELA_ADDR_LV_OBJ_SET_LOCAL_STYLE_PROP)
 #  define VELA_HAS_LV_STYLE 1
 #endif
 #if defined(VELA_SIMULATOR) || defined(VELA_ADDR_LV_OBJ_ADD_EVENT_CB)
