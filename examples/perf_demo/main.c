@@ -2,7 +2,7 @@
  * perf_demo -- High-performance Native C + Hardware FPU + LVGL 9 Showcase App.
  *
  * Compiles from the EXACT same source code to:
- *   1. ARM Cortex-M33 / M55 Thumb-2 ET_DYN ELF (`vela_cli.py build`)
+ *   1. ARM Cortex-M33 Thumb-2 ET_REL ELF (`vela_cli.py build`)
  *   2. Native Windows Win32 LVGL 9.2 Simulator (`vela_cli.py sim`)
  */
 

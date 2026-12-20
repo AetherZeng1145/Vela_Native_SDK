@@ -8,7 +8,7 @@ endif()
 
 set(_LVGL_DIR "${VELA_SDK_ROOT}/simulator/lvgl")
 if(NOT EXISTS "${_LVGL_DIR}/lvgl.h")
-    message(FATAL_ERROR "LVGL 9 source not found at ${_LVGL_DIR}. Please ensure simulator/lvgl is populated.")
+    message(FATAL_ERROR "LVGL 9 source not found at ${_LVGL_DIR}. Run 'python tools/bootstrap.py' to download LVGL 9.2.2.")
 endif()
 
 # Collect LVGL 9.2 core C sources (fast, zero CMake subproject overhead)

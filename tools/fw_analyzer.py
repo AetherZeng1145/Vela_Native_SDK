@@ -24,7 +24,7 @@ from typing import Dict, List, Optional, Tuple
 
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
 
-ROOT = Path(r"c:\Dev\Vela-Native-SDK")
+ROOT = Path(__file__).resolve().parent.parent
 EXTRACTED = ROOT / "firmware" / "extracted"
 TARGETS_DIR = ROOT / "targets"
 

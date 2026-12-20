@@ -19,7 +19,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-ROOT = Path(r"c:\Dev\Vela-Native-SDK")
+ROOT = Path(__file__).resolve().parent.parent
 DATA_JSON = ROOT / "firmware" / "data.json"
 OUT_BASE = ROOT / "firmware" / "extracted"
 DL_DIR = ROOT / "firmware" / "downloads"

@@ -8,7 +8,7 @@ if(NOT DEFINED VELA_SDK_ROOT)
     get_filename_component(VELA_SDK_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 endif()
 
-set(VELA_TARGET "band10pro" CACHE STRING "Target Xiaomi Vela device slug (e.g. band10pro, watchs4, watchs5, redmiwatch6)")
+set(VELA_TARGET "band10pro" CACHE STRING "Target Xiaomi Vela device slug (e.g. band10pro, redmiwatch6, redmiwatch5, band11, band10, band9pro)")
 
 set(_TARGET_CMAKE "${VELA_SDK_ROOT}/targets/${VELA_TARGET}/target.cmake")
 if(NOT EXISTS "${_TARGET_CMAKE}")

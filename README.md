@@ -99,7 +99,8 @@ Vela-Native-SDK/
 │   └── vela_sim_main.c
 ├── targets/                    # 6 款设备的分析结果（target.json + symbols.h）与 devices.json
 ├── tools/                      # 开发者命令行工具与逆向管线
-│   ├── vela_cli.py             # 主 CLI：devices / new / sim / build / verify / package / analyze
+│   ├── vela_cli.py             # 主 CLI：devices / bootstrap / new / sim / build / verify / package / analyze
+│   ├── bootstrap.py            # 一键检查并拉取 LVGL 9.2.2、ARM/MinGW 工具链与可选固件
 │   ├── verify_elf.py           # ELF ABI & 零未定义符号安全校验器
 │   ├── fw_fetch.py             # HTTP Range 全量固件提取器（支持 ZIP 与 0x7E5A5A60）
 │   └── fw_analyzer.py          # vela_ap.bin 内存布局 / NSH / 核心符号自动化分析器
@@ -115,24 +116,33 @@ Vela-Native-SDK/
 
 ## 环境与工具链
 
-本工作区已预装全套便携式工具链，无需污染系统环境变量：
-
-- **Python**：3.11+（依赖：`cmake`、`ninja`、`pyelftools`、`capstone`、`requests`、`lz4`、`zstandard`）
-- **ARM 交叉编译器**：`toolchains/bin/arm-none-eabi-gcc.exe`（Arm GNU Toolchain 14.2.Rel1）
-- **Windows PC 模拟器编译器**：`toolchains/w64devkit/bin/gcc.exe`（GCC 16.2.0）
-- **模拟器 UI 引擎**：`simulator/lvgl/`（LVGL 9.2.2）
-
-若在新机器上复现环境，安装 Python 依赖即可：
+由于便携工具链、LVGL 源码与固件镜像体积较大，`.gitignore` 已排除 `toolchains/`、`simulator/lvgl/` 与 `firmware/`。**克隆仓库后只需运行引导脚本即可一键检查并拉取缺失依赖**：
 
 ```powershell
+# 1. 安装 Python 依赖
 pip install cmake ninja pyelftools capstone requests lz4 zstandard
+
+# 2. 检查当前环境（不下载）
+python tools/bootstrap.py --check
+
+# 3. 自动下载缺失的 LVGL 9.2.2 与 ARM / Windows 模拟器工具链（也可用 python tools/vela_cli.py bootstrap）
+python tools/bootstrap.py
+
+# （可选）如需重新分析固件，额外拉取 firmware/data.json 并提取各设备全量 vela_ap.bin：
+python tools/bootstrap.py --with-firmware
 ```
+
+环境组件清单：
+- **Python**：3.11+（`cmake`、`ninja`、`pyelftools`、`capstone`、`requests`、`lz4`、`zstandard`）
+- **ARM 交叉编译器**：优先使用 `toolchains/bin/arm-none-eabi-gcc`（Arm GNU Toolchain 14.2.Rel1），若未放置则自动回退到系统 `PATH`
+- **Windows PC 模拟器编译器**：优先使用 `toolchains/w64devkit/bin/gcc.exe`（w64devkit），自动回退到系统 `PATH`
+- **模拟器 UI 引擎**：`simulator/lvgl/`（LVGL v9.2.2）
 
 ---
 
 ## 5 分钟快速上手
 
-以下命令均在仓库根目录 `c:\Dev\Vela-Native-SDK` 下执行（PowerShell / 终端均可）。
+以下命令均在仓库根目录下执行（PowerShell / 终端均可）。
 
 ### 1. 查看支持的设备与全量固件版本
 

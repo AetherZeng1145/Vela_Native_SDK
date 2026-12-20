@@ -4,8 +4,10 @@ Vela Native APP SDK -- Developer CLI (`vela_cli.py`)
 
 Commands:
   devices   List all supported Xiaomi Vela devices, chips, loaders & symbol coverage
+  bootstrap Check or download LVGL 9.2.2, ARM/MinGW toolchains, and optional firmwares
   new       Scaffold a new Vela Native App C project
   build     Cross-compile and ABI-verify a Vela Native App for a target device
+  sim       Build and launch Windows LVGL 9 PC simulator for a Native App
   verify    Run ELF ABI safety verification on an existing .elf binary
   package   Bundle a compiled .elf with a Lua watchface bootstrap script for deployment
   analyze   Re-run firmware analysis on extracted `vela_ap.bin` binaries
@@ -19,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(r"c:\Dev\Vela-Native-SDK")
+ROOT = Path(__file__).resolve().parent.parent
 TARGETS_DIR = ROOT / "targets"
 CMAKE_TOOLCHAIN = ROOT / "cmake" / "arm-vela-toolchain.cmake"
 
@@ -49,11 +51,34 @@ def cmd_new(args):
     app_name = app_dir.name
     app_dir.mkdir(parents=True, exist_ok=True)
 
+    try:
+        rel_sdk = Path(os.path.relpath(ROOT, app_dir)).as_posix()
+        sdk_root_block = (
+            'if(NOT DEFINED VELA_SDK_ROOT)\n'
+            '    if(DEFINED ENV{VELA_SDK_ROOT} AND NOT "$ENV{VELA_SDK_ROOT}" STREQUAL "")\n'
+            '        set(VELA_SDK_ROOT "$ENV{VELA_SDK_ROOT}" CACHE PATH "Path to Vela Native SDK")\n'
+            '    else()\n'
+            f'        get_filename_component(_VELA_SDK_REL "${{CMAKE_CURRENT_LIST_DIR}}/{rel_sdk}" ABSOLUTE)\n'
+            '        set(VELA_SDK_ROOT "${_VELA_SDK_REL}" CACHE PATH "Path to Vela Native SDK")\n'
+            '    endif()\n'
+            'endif()'
+        )
+    except ValueError:
+        sdk_root_block = (
+            'if(NOT DEFINED VELA_SDK_ROOT)\n'
+            '    if(DEFINED ENV{VELA_SDK_ROOT} AND NOT "$ENV{VELA_SDK_ROOT}" STREQUAL "")\n'
+            '        set(VELA_SDK_ROOT "$ENV{VELA_SDK_ROOT}" CACHE PATH "Path to Vela Native SDK")\n'
+            '    else()\n'
+            f'        set(VELA_SDK_ROOT "{ROOT.as_posix()}" CACHE PATH "Path to Vela Native SDK")\n'
+            '    endif()\n'
+            'endif()'
+        )
+
     (app_dir / "CMakeLists.txt").write_text(
         f"""cmake_minimum_required(VERSION 3.20)
 project({app_name} C)
 
-set(VELA_SDK_ROOT "{ROOT.as_posix()}" CACHE PATH "Path to Vela Native SDK")
+{sdk_root_block}
 include("${{VELA_SDK_ROOT}}/cmake/vela_native_app.cmake")
 
 vela_add_native_app({app_name}
@@ -568,6 +593,8 @@ def main():
 
     sub.add_parser("devices", help="List supported Xiaomi Vela target devices")
 
+    p_boot = sub.add_parser("bootstrap", help="Check or download LVGL 9.2.2, ARM/MinGW toolchains, and optional firmwares")
+
     p_new = sub.add_parser("new", help="Create a new Vela Native App project")
     p_new.add_argument("path", help="Destination directory for new app")
 
@@ -579,7 +606,7 @@ def main():
     p_sim.add_argument("app_dir", help="App directory containing CMakeLists.txt")
     p_sim.add_argument("--target", "-t", default="band10pro", help="Simulated target device profile (resolution/shape)")
     p_sim.add_argument("--no-run", action="store_true", help="Build simulator executable without launching")
-    p_sim.add_argument("--screenshot", help="Render headlessly and save BMP screenshot to path")
+    p_sim.add_argument("--screenshot", help="Render headlessly and save screenshot to path (.png auto-converted from BMP, or raw .bmp)")
     p_sim.add_argument("--frames", type=int, default=0, help="Frames to render in screenshot mode")
     p_sim.add_argument("--click", help="Simulate touch click at X,Y in screenshot mode (e.g. 168,304)")
 
@@ -594,6 +621,10 @@ def main():
 
     p_ana = sub.add_parser("analyze", help="Analyze extracted firmwares and regenerate target profiles")
     p_ana.add_argument("devices", nargs="*")
+
+    if len(sys.argv) >= 2 and sys.argv[1] == "bootstrap":
+        subprocess.check_call([sys.executable, str(ROOT / "tools" / "bootstrap.py"), *sys.argv[2:]])
+        return
 
     args = ap.parse_args()
     {
