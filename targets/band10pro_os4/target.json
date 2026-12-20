@@ -1,0 +1,58 @@
+{
+  "slug": "band10pro_os4",
+  "name": "Xiaomi Smart Band 10 Pro (OS4)",
+  "name_zh": "小米手环 10 Pro (OS4 / 4.103.053)",
+  "code": "miwear.watch.p67cn",
+  "compatible_codes": [
+    "miwear.watch.p67cn"
+  ],
+  "fw_version": "4.103.053",
+  "fw_file": "0f4d2310cf96d997e5453554e55a2102_upd_miwear.watch.p67cn.zip",
+  "fw_hash": "808c3c53",
+  "fw_sha256": "808c3c53f773611509011157305f69b183ef93986babdd007a36623008ca13b1",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 336,
+    "height": 480,
+    "shape": "rect"
+  },
+  "app_abi_version": 5,
+  "memory_map": {
+    "firmware_size": 14737900,
+    "ibus_base": "0x0C0C0000",
+    "call_base": "0x2C0C0000",
+    "rodata_delta": "0x2C0C0000",
+    "data_flash_va": "0x2CE9E458",
+    "sram_data_start": "0x200CE1C0",
+    "sram_data_end": "0x200FDDE8"
+  },
+  "capabilities": {
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "has_insmod": true,
+    "has_dlopen": false,
+    "has_lua": true,
+    "has_lua_os_execute": false,
+    "has_quickjs": true,
+    "nsh_command_count": 78,
+    "symbol_tier": "disasm_verified_core"
+  },
+  "hardware_status": "not_probed_on_device",
+  "properties": {
+    "ro.build.version": "4.103.053",
+    "ro.build.customer_version": "CONBINE_LTALM078_T",
+    "ro.product.device.screenshape": "rect",
+    "ro.product.device.devicetype": "band",
+    "ro.sf.lcd_density": "336",
+    "ro.build.id": "CONBINE_LTALM078_T4.103.053"
+  },
+  "default_fw": "4.103.053",
+  "symbol_counts": {
+    "code": 53,
+    "data": 2
+  },
+  "notes": "Full Capstone disassembly-verified ABI v5 target (app 0x54B, page 0xA8B, notify 0x70B, Flash veneers). hardware_status: not_probed_on_device. NSH insmod exists; Lua watchface os.execute is stripped on OS4."
+}

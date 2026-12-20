@@ -159,5 +159,31 @@
     "symbol_tier": "verified_core",
     "code_symbols": 48,
     "data_symbols": 1
+  },
+  {
+    "slug": "band10pro_os4",
+    "name": "Xiaomi Smart Band 10 Pro (OS4)",
+    "name_zh": "小米手环 10 Pro (OS4 / 4.103.053)",
+    "code": "miwear.watch.p67cn",
+    "compatible_codes": [
+      "miwear.watch.p67cn"
+    ],
+    "fw_version": "4.103.053",
+    "fw_file": "0f4d2310cf96d997e5453554e55a2102_upd_miwear.watch.p67cn.zip",
+    "fw_hash": "808c3c53",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 336,
+      "height": 480,
+      "shape": "rect"
+    },
+    "app_abi_version": 5,
+    "loader": "insmod",
+    "elf_type": "ET_REL",
+    "symbol_tier": "disasm_verified_core",
+    "code_symbols": 53,
+    "data_symbols": 2
   }
 ]

@@ -12,6 +12,8 @@
 #  include "band9pro/symbols_dispatch.h"
 #elif defined(VELA_TARGET_BAND10)
 #  include "band10/symbols_dispatch.h"
+#elif defined(VELA_TARGET_BAND10PRO_OS4)
+#  include "band10pro_os4/symbols_dispatch.h"
 #elif defined(VELA_TARGET_BAND10PRO)
 #  include "band10pro/symbols_dispatch.h"
 #elif defined(VELA_TARGET_BAND11)
