@@ -32,8 +32,13 @@ typedef struct lv_event     lv_event_t;
 typedef struct lv_event_dsc lv_event_dsc_t;
 typedef struct lv_style     lv_style_t;
 typedef struct _lv_timer_t  lv_timer_t;
+typedef struct _lv_indev_t  lv_indev_t;
 
 typedef int32_t  lv_coord_t;
+typedef struct {
+    int32_t x;
+    int32_t y;
+} lv_point_t;
 typedef uint8_t  lv_opa_t;
 typedef uint32_t lv_color_t;
 typedef uint32_t lv_style_selector_t;
@@ -156,6 +161,28 @@ enum {
     LV_OBJ_FLAG_SCROLLABLE = (1u << 4),
 };
 
+/* LVGL 9 Image Descriptor (ABI-identical to simulator/lvgl lv_image_dsc_t) */
+#define LV_IMAGE_HEADER_MAGIC   0x19u
+#define LV_COLOR_FORMAT_RGB565  0x12u
+#define LV_COLOR_FORMAT_ARGB8888 0x10u
+
+typedef struct {
+    uint32_t magic      : 8;
+    uint32_t cf         : 8;
+    uint32_t flags      : 16;
+    uint32_t w          : 16;
+    uint32_t h          : 16;
+    uint32_t stride     : 16;
+    uint32_t reserved_2 : 16;
+} lv_image_header_t;
+
+typedef struct {
+    lv_image_header_t header;
+    uint32_t          data_size;
+    const uint8_t    *data;
+    const void       *reserved;
+} lv_image_dsc_t;
+
 /* ============================================================================
  * Function Pointer Typedefs
  * ============================================================================ */
@@ -193,6 +220,9 @@ typedef void    *(*lv_event_get_user_data_t)(lv_event_t *e);
 typedef void    *(*lv_event_get_param_t)(lv_event_t *e);
 typedef uint8_t  (*lv_obj_get_event_code_t)(lv_event_t *e);
 typedef lv_obj_t *(*lv_obj_get_target_t)(lv_event_t *e);
+typedef void      (*lv_obj_invalidate_t)(const lv_obj_t *obj);
+typedef lv_indev_t *(*lv_indev_active_t)(void);
+typedef void      (*lv_indev_get_point_t)(const lv_indev_t *indev, lv_point_t *point);
 
 /* ============================================================================
  * Active Target Firmware Bindings
@@ -334,6 +364,15 @@ static inline void lv_obj_align(lv_obj_t *obj, lv_align_t align, int32_t x_ofs, 
 #endif
 #ifdef VELA_ADDR_LV_OBJ_GET_TARGET
 #  define lv_event_get_target           VELA_THUMB_FN(lv_obj_get_target_t, VELA_ADDR_LV_OBJ_GET_TARGET)
+#endif
+#ifdef VELA_ADDR_LV_OBJ_INVALIDATE
+#  define lv_obj_invalidate             VELA_THUMB_FN(lv_obj_invalidate_t, VELA_ADDR_LV_OBJ_INVALIDATE)
+#endif
+#ifdef VELA_ADDR_LV_INDEV_ACTIVE
+#  define lv_indev_active               VELA_THUMB_FN(lv_indev_active_t, VELA_ADDR_LV_INDEV_ACTIVE)
+#endif
+#ifdef VELA_ADDR_LV_INDEV_GET_POINT
+#  define lv_indev_get_point            VELA_THUMB_FN(lv_indev_get_point_t, VELA_ADDR_LV_INDEV_GET_POINT)
 #endif
 
 /* Built-in firmware font styles (available on targets that bind them) */

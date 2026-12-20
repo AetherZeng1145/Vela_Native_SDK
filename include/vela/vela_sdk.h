@@ -10,6 +10,7 @@
 #include "vela_app.h"
 #include "vela_screen.h"
 #include "vela_notify.h"
+#include "vela_sensor.h"
 
 /* Unified feature-availability macros (valid on BOTH ARM firmware & PC Simulator) */
 #if defined(VELA_SIMULATOR) || defined(VELA_ADDR_SYSLOG)

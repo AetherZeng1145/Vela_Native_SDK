@@ -23,7 +23,7 @@
     "loader": "insmod",
     "elf_type": "ET_REL",
     "symbol_tier": "verified_full",
-    "code_symbols": 102,
+    "code_symbols": 107,
     "data_symbols": 5
   },
   {

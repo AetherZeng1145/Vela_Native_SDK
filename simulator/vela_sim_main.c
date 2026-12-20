@@ -149,10 +149,57 @@ static bool load_win32_gui(void)
     return g_win.CreateWindowExA && g_win.CreateDIBSection && g_win.BitBlt;
 }
 
-/* Touch input state */
+/* Touch, two-finger pinch/rotate/tilt & IME keyboard input state */
 static int32_t   g_touch_x = 0;
 static int32_t   g_touch_y = 0;
 static bool      g_touch_pressed = false;
+static int       g_pinch_mode = 0; /* 0=none, 1=pinch+rotate, 2=2-finger 3D pitch tilt */
+static float     g_pinch_last_dist = 0.0f;
+static float     g_pinch_last_ang  = 0.0f;
+static int32_t   g_pinch_last_y    = 0;
+static float     g_pinch_pending_scale = 1.0f;
+static float     g_pinch_pending_drot  = 0.0f;
+static float     g_pinch_pending_dtilt = 0.0f;
+static int32_t   g_pinch_cx = 0;
+static int32_t   g_pinch_cy = 0;
+
+static char      g_key_ring[32];
+static int       g_key_head = 0;
+static int       g_key_tail = 0;
+
+static void sim_push_key(char ch)
+{
+    int next = (g_key_head + 1) & 31;
+    if (next != g_key_tail) {
+        g_key_ring[g_key_head] = ch;
+        g_key_head = next;
+    }
+}
+
+int vela_sim_poll_key(char *out_ch)
+{
+    if (g_key_head == g_key_tail) return 0;
+    if (out_ch) *out_ch = g_key_ring[g_key_tail];
+    g_key_tail = (g_key_tail + 1) & 31;
+    return 1;
+}
+
+int vela_sim_poll_pinch(float *out_scale, float *out_drot, float *out_dtilt, int32_t *out_cx, int32_t *out_cy)
+{
+    bool has_s = (g_pinch_pending_scale < 0.999f || g_pinch_pending_scale > 1.001f);
+    bool has_r = (fabsf(g_pinch_pending_drot) > 0.0005f);
+    bool has_t = (fabsf(g_pinch_pending_dtilt) > 0.0005f);
+    if (!has_s && !has_r && !has_t) return 0;
+    if (out_scale) *out_scale = g_pinch_pending_scale;
+    if (out_drot)  *out_drot  = g_pinch_pending_drot;
+    if (out_dtilt) *out_dtilt = g_pinch_pending_dtilt;
+    if (out_cx)    *out_cx    = g_pinch_cx;
+    if (out_cy)    *out_cy    = g_pinch_cy;
+    g_pinch_pending_scale = 1.0f;
+    g_pinch_pending_drot  = 0.0f;
+    g_pinch_pending_dtilt = 0.0f;
+    return 1;
+}
 
 /* Built-in MiWear text styles */
 static lv_style_t g_style_small;
@@ -325,18 +372,93 @@ static LRESULT CALLBACK sim_wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
         case WM_LBUTTONDOWN:
             g_win.SetCapture(hwnd);
             update_touch_from_lparam(lParam);
-            g_touch_pressed = true;
+            if ((wParam & MK_CONTROL) != 0) {
+                /* Ctrl + Left-drag: 2-finger simultaneous Pinch + 360° Twist Rotate */
+                float dx = (float)(g_touch_x - g_scr_w / 2);
+                float dy = (float)(g_touch_y - g_scr_h / 2);
+                g_pinch_last_dist = sqrtf(dx * dx + dy * dy);
+                if (g_pinch_last_dist < 12.0f) g_pinch_last_dist = 12.0f;
+                g_pinch_last_ang = atan2f(dy, dx);
+                g_pinch_mode = 1;
+            } else if ((wParam & MK_SHIFT) != 0) {
+                /* Shift + Left-drag: 2-finger vertical 3D pitch tilt */
+                g_pinch_last_y = g_touch_y;
+                g_pinch_mode = 2;
+            } else {
+                g_touch_pressed = true;
+            }
             return 0;
+        case WM_RBUTTONDOWN: {
+            /* Right-drag: 2-finger simultaneous Pinch + 360° Rotate (Shift+Right = 3D pitch tilt) */
+            g_win.SetCapture(hwnd);
+            update_touch_from_lparam(lParam);
+            if ((wParam & MK_SHIFT) != 0) {
+                g_pinch_last_y = g_touch_y;
+                g_pinch_mode = 2;
+            } else {
+                float dx = (float)(g_touch_x - g_scr_w / 2);
+                float dy = (float)(g_touch_y - g_scr_h / 2);
+                g_pinch_last_dist = sqrtf(dx * dx + dy * dy);
+                if (g_pinch_last_dist < 12.0f) g_pinch_last_dist = 12.0f;
+                g_pinch_last_ang = atan2f(dy, dx);
+                g_pinch_mode = 1;
+            }
+            return 0;
+        }
         case WM_MOUSEMOVE:
-            if (g_touch_pressed) {
+            if (g_pinch_mode == 1) {
+                update_touch_from_lparam(lParam);
+                float dx = (float)(g_touch_x - g_scr_w / 2);
+                float dy = (float)(g_touch_y - g_scr_h / 2);
+                float dist = sqrtf(dx * dx + dy * dy);
+                if (dist < 12.0f) dist = 12.0f;
+                float ang = atan2f(dy, dx);
+                float ratio = dist / g_pinch_last_dist;
+                float dang = ang - g_pinch_last_ang;
+                if (dang > 3.1415926f)  dang -= 6.2831853f;
+                if (dang < -3.1415926f) dang += 6.2831853f;
+                if (ratio > 0.5f && ratio < 2.0f) {
+                    g_pinch_pending_scale *= ratio;
+                    g_pinch_pending_drot  += dang;
+                    g_pinch_cx = g_scr_w / 2;
+                    g_pinch_cy = g_scr_h / 2;
+                }
+                g_pinch_last_dist = dist;
+                g_pinch_last_ang  = ang;
+            } else if (g_pinch_mode == 2) {
+                update_touch_from_lparam(lParam);
+                int dy = g_touch_y - g_pinch_last_y;
+                g_pinch_pending_dtilt -= (float)dy / 140.0f;
+                g_pinch_last_y = g_touch_y;
+            } else if (g_touch_pressed) {
                 update_touch_from_lparam(lParam);
             }
             return 0;
         case WM_LBUTTONUP:
             update_touch_from_lparam(lParam);
             g_touch_pressed = false;
+            g_pinch_mode = 0;
             g_win.ReleaseCapture();
             return 0;
+        case WM_RBUTTONUP:
+            g_pinch_mode = 0;
+            g_win.ReleaseCapture();
+            return 0;
+        case WM_MOUSEWHEEL: {
+            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            float factor = (delta > 0) ? 1.15f : (1.0f / 1.15f);
+            g_pinch_pending_scale *= factor;
+            g_pinch_cx = g_scr_w / 2;
+            g_pinch_cy = g_scr_h / 2;
+            return 0;
+        }
+        case WM_CHAR: {
+            unsigned int ch = (unsigned int)wParam;
+            if ((ch >= 32 && ch <= 126) || ch == 8 || ch == 13 || ch == 27) {
+                sim_push_key((char)ch);
+            }
+            return 0;
+        }
         case WM_PAINT: {
             PAINTSTRUCT ps;
             HDC hdc = g_win.BeginPaint(hwnd, &ps);
@@ -529,9 +651,11 @@ const char *vela_sim_screen_set_keepon(const char *tag, int enable)
 int main(int argc, char **argv)
 {
     const char *screenshot_path = NULL;
+    const char *sim_type_str = NULL;
+    float sim_rot_deg = 0.0f;
     int max_frames = 0;
-    bool has_sim_click = false;
-    int click_x = 0, click_y = 0;
+    int click_xs[8], click_ys[8];
+    int click_count = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
@@ -539,9 +663,22 @@ int main(int argc, char **argv)
             if (max_frames == 0) max_frames = 35;
         } else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
             max_frames = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--type") == 0 && i + 1 < argc) {
+            sim_type_str = argv[++i];
+        } else if (strcmp(argv[i], "--rotate") == 0 && i + 1 < argc) {
+            sim_rot_deg = (float)atof(argv[++i]);
         } else if (strcmp(argv[i], "--click") == 0 && i + 1 < argc) {
-            if (sscanf(argv[++i], "%d,%d", &click_x, &click_y) == 2) {
-                has_sim_click = true;
+            const char *p = argv[++i];
+            while (*p && click_count < 8) {
+                int cx = 0, cy = 0;
+                if (sscanf(p, "%d,%d", &cx, &cy) == 2) {
+                    click_xs[click_count] = cx;
+                    click_ys[click_count] = cy;
+                    click_count++;
+                }
+                const char *sep = strchr(p, ';');
+                if (!sep) break;
+                p = sep + 1;
             }
         }
     }
@@ -645,14 +782,21 @@ int main(int argc, char **argv)
         if (headless) {
             /* Deterministic 16ms tick step for fast headless verification */
             lv_tick_inc(16);
-            if (has_sim_click) {
-                if (total_frames == 25) {
-                    g_touch_x = click_x;
-                    g_touch_y = click_y;
+            for (int ci = 0; ci < click_count; ci++) {
+                int start_f = 22 + ci * 18;
+                if (total_frames == start_f) {
+                    g_touch_x = click_xs[ci];
+                    g_touch_y = click_ys[ci];
                     g_touch_pressed = true;
-                } else if (total_frames == 27) {
+                } else if (total_frames == start_f + 2) {
                     g_touch_pressed = false;
                 }
+            }
+            if (sim_type_str && total_frames == 22 + click_count * 18) {
+                for (const char *tp = sim_type_str; *tp; tp++) sim_push_key(*tp);
+            }
+            if (sim_rot_deg != 0.0f && total_frames == 26) {
+                g_pinch_pending_drot += sim_rot_deg * 0.01745329f;
             }
         } else {
             DWORD now = GetTickCount();

@@ -9,5 +9,14 @@ __pycache__/
 firmware/
 simulator/lvgl/
 toolchains/
+tools/cache/
 .vnap_tmp/
 **/.vnap_tmp/
+
+# Local standalone projects (not part of Vela_Native_SDK repo)
+examples/vela_maps/
+tools/osm2vmap.py
+tools/gen_zh_font.py
+tools/gen_icon_atlas.py
+tools/gen_ime_dict.py
+docs/screenshots/qemu_real_band10pro_maps.png

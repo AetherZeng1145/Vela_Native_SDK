@@ -8,7 +8,7 @@
 2. **Windows 原生 PC 模拟器（`*_sim.exe`）** —— 内置完整 LVGL 9.2.2 与设备屏幕遮罩（圆屏 / 药丸屏 / 方屏）、鼠标模拟触控、实时 FPS HUD 与无头自动截图，无需真机即可完成 UI 布局与交互调试。
 
 > **当前验证状态（5/6 款设备已真实固件 QEMU 全链路通过 —— 含全部 3 款无 `insmod` 手环！）**
-> - **小米手环 10 Pro (`band10pro-p67`, `fw 3.101.043`, `336×480`)**：`hello_native`（点击计数 `Native Taps: 1`）+ `perf_demo`（双模块共存、真实 `V` 图标、硬浮点 60Hz 频谱 **54–59 FPS**、`BOOST` 原生系统通知弹窗）全部实机固件验证通过；
+> - **小米手环 10 Pro (`band10pro-p67`, `fw 3.101.043`, `336×480`)**：`hello_native`（点击计数 `Native Taps: 1`）+ `perf_demo`（双模块共存、真实 `V` 图标、硬浮点 60Hz 频谱 **54–59 FPS**、`BOOST` 原生系统通知弹窗）+ 真机 LVGL 9 帧缓冲/触控/PSRAM `malloc`/`free` 全量验证通过；
 > - **红米手表 6 (`redmi-watch6-p65`, `fw 3.100.043`, `432×514`)**：`hello_native`（点击计数 `Native Taps: 1`）+ `perf_demo`（双模块共存、应用宫格真实 `V` 图标、硬浮点 60Hz 频谱 `Frame #196 | 392 kFPU`）全部一次零崩溃通过（注：`BOOST` 通知弹窗因表冠唤醒触发 QEMU `board_reset` 断点暂未复测）；
 > - **小米手环 11 (`band11`, `fw 4.100.155`, `212×520`, Vela 4 ABI v3，无原厂 `insmod`)**：**VNAP 自重定位扁平载荷 + 纯原生 NSH `mw`/`exec`** 全链路一次零崩溃通过！`hello_native.vnap` (`1,588 B`，点击计数 `Native Taps: 1`) 与 `perf_demo.vnap` (`2,628 B`，硬浮点 60Hz 7 柱频谱 `Frame #712 | 1424 kFPU`、`BOOST` Vela 4 原生系统通知) 全部通过（[qemu_real_band11_perf.png](docs/screenshots/qemu_real_band11_perf.png)）；
 > - **小米手环 10 (`band10`, `fw 3.1.28`, `212×520`, ABI v2，无原厂 `insmod`)**：**VNAP + 纯原生 NSH `mw`/`exec`** 全链路首次零崩溃通过！`hello_native.vnap` (`1,636 B`，点击计数 `Native Taps: 1`，完整 `on_create`/`on_destroy`) 与 `perf_demo.vnap` (`2,676 B`，双应用共存、硬浮点 60Hz 7 柱频谱 `Frame #84 | 168 kFPU`、`BOOST` 弹出带真实橙色 `V` 图标的系统通知提醒) 全部通过（[qemu_real_band10_perf.png](docs/screenshots/qemu_real_band10_perf.png)）；
@@ -20,6 +20,9 @@
 | 小米手环 10 Pro (`insmod`) | 小米手环 11 (`VNAP` 免 `insmod`, Vela 4) | 小米手环 10 (`VNAP` 免 `insmod`) | 小米手环 9 Pro (`VNAP` 免 `insmod`) |
 | :---: | :---: | :---: | :---: |
 | ![Band 10 Pro](docs/screenshots/qemu_real_band10pro_perf.png) | ![Band 11](docs/screenshots/qemu_real_band11_perf.png) | ![Band 10](docs/screenshots/qemu_real_band10_perf.png) | ![Band 9 Pro](docs/screenshots/qemu_real_band9pro_perf.png) |
+
+> **⚠️ HyperOS 4 重要兼容性说明（已基于 Band 10 Pro OS4 `fw 4.103.053` 固件反汇编实证）**
+> 升级至 **HyperOS 4（如 `p67cn` `4.103.053`）** 后，小米在表盘 Lua 运行时（`mlua pmain()`）中显式移除了 `os.execute`、`os.remove`、`os.rename`、`os.exit`、`os.tmpname`、`io.popen`、`io.tmpfile`（全部置 `nil`），并对 `io.open`/`lines`/`input`/`output` 加入了路径限制闭包。**因此零售真机通过 Lua 表盘安装/拉起原生应用的链路仅适用于 HyperOS 3（OS3）固件；已升级 OS4 的设备仅在 NSH / QEMU / 调试环境下可加载原生模块。**
 
 ---
 
@@ -54,7 +57,7 @@
 
 | Target Slug | 设备名称（含兼容变体代码） | 已验证固件 & Hash | SoC / CPU / FPU | 屏幕规格 | 零售固件加载器 | Lua 5.4 | 符号覆盖 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `band10pro` | **小米手环 10 Pro** / 陶瓷版 (`p67cn`, `p67tc`) | `miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin` (`a4ce8564`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `336×480` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 是 | **102 code / 5 data** (`verified_full`，**已实机固件验证**) |
+| `band10pro` | **小米手环 10 Pro** / 陶瓷版 (`p67cn`, `p67tc`) | `miwear.watch.p67cn_v3.101.043_full_a4ce8564.bin` (`a4ce8564`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `336×480` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 是 (OS3) | **107 code / 5 data** (`verified_full`，含真机触控 + PSRAM `malloc`/`free`，**已实机验证**) |
 | `redmiwatch6` | **红米手表 6** (`miwear.watch.p65`) | `miwear.watch.p65_v3.100.043_full_662aa7db.bin` (`662aa7db`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `432×514` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 是 | **37 code** (`verified_core`，**已实机固件验证**) |
 | `redmiwatch5` | **红米手表 5** (`miwear.watch.o65`) | `miwear.watch.o65_v3.100.105_full_987d7afe.bin` (`987d7afe`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `432×514` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 否 | **42 code** (`verified_core`，完整交互 UI + FPU，仅 NSH) |
 | `band11` | **小米手环 11** / NFC (`q66cn`, `q66nfc`) | `fw 4.100.155` (QEMU 实机) & `v4.100.179_full_a93678a9.bin` | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `212×520` 药丸屏 | **VNAP + NSH `mw`/`exec`**（无 `insmod`，Vela 4 ABI v3） | 是 | **49 code / 1 data** (`verified_core`，**已实机固件验证**) |
@@ -82,6 +85,7 @@ Vela-Native-SDK/
 │   ├── vela_app.h              # MiWear PackageManager 与 Launcher 注册接口
 │   ├── vela_screen.h           # 亮屏 / 息屏 / 屏保控制接口
 │   ├── vela_notify.h           # 系统通知弹窗接口
+│   ├── vela_sensor.h           # uORB 传感器（加速度/陀螺仪/磁力计/心率/GNSS）与 NFC 封装
 │   └── vela_sim_bridge.h       # Windows 模拟器桥接层声明
 ├── cmake/                      # CMake 工具链、PIC 链接脚本与双端构建模板
 │   ├── arm-vela-toolchain.cmake

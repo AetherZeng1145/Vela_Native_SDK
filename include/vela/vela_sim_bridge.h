@@ -86,6 +86,8 @@ int vela_sim_notification_insert(const void *msg);
 int vela_sim_screen_turn_on(const char *tag, int param);
 const char *vela_sim_screen_turn_off(const char *tag);
 const char *vela_sim_screen_set_keepon(const char *tag, int enable);
+int vela_sim_poll_pinch(float *out_scale, float *out_drot, float *out_dtilt, int32_t *out_cx, int32_t *out_cy);
+int vela_sim_poll_key(char *out_ch);
 
 /* MiWear 2-argument compatibility shims over real LVGL 9 */
 static inline lv_obj_t *vela_sim_obj_create(lv_obj_t *parent, void *data)
