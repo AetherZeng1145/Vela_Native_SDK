@@ -9,9 +9,9 @@
     "miwear.watch.o66tc",
     "miwear.watch.o66lj"
   ],
-  "fw_version": "3.1.33",
-  "fw_file": "miwear.watch.o66cn_v3.1.33_full_1426746f.bin",
-  "fw_hash": "1426746f",
+  "fw_version": "3.1.28",
+  "fw_file": "miwear.watch.o66cn_v3.1.28_full_03ac3e2b.bin",
+  "fw_hash": "03ac3e2b",
   "chip": "BES2700iMP",
   "cpu": "cortex-m33",
   "fpu": "fpv5-sp-d16",
@@ -42,14 +42,14 @@
     "symbol_tier": "verified_core"
   },
   "properties": {
-    "ro.build.version": "3.1.33",
+    "ro.build.version": "3.1.28",
     "ro.product.device.screenshape": "pill-shaped",
     "ro.product.device.devicetype": "band",
     "ro.sf.lcd_density": "320"
   },
-  "default_fw": "3.1.33",
+  "default_fw": "3.1.28",
   "symbol_counts": {
-    "code": 51,
-    "data": 1
+    "code": 47,
+    "data": 0
   }
 }

@@ -254,6 +254,27 @@ typedef int (*vela_app_lookup_t)(uint16_t app_id);
 
 #  ifdef VELA_ADDR_APP_LAUNCHER_ADD
 #    define app_launcher_add      VELA_THUMB_FN(vela_app_launcher_add_t, VELA_ADDR_APP_LAUNCHER_ADD)
+#  elif defined(VELA_ADDR_LAUNCHER_CREATE_ITEM) && defined(VELA_ADDR_LAUNCHER_INSERT_ITEM) && defined(VELA_ADDR_APP_LOOKUP)
+typedef void *(*vela_launcher_create_item_t)(void *app);
+typedef void  (*vela_launcher_insert_item_t)(void *item);
+typedef void  (*vela_launcher_update_t)(void);
+typedef void  (*vela_event_broadcast_t)(uint32_t evt, void *data, uint32_t sync);
+static inline int _vela_inline_app_launcher_add(uint16_t app_id)
+{
+    void *app = (void *)(uintptr_t)VELA_THUMB_FN(vela_app_lookup_t, VELA_ADDR_APP_LOOKUP)(app_id);
+    if (!app) return -1;
+    void *item = VELA_THUMB_FN(vela_launcher_create_item_t, VELA_ADDR_LAUNCHER_CREATE_ITEM)(app);
+    if (!item) return -2;
+    VELA_THUMB_FN(vela_launcher_insert_item_t, VELA_ADDR_LAUNCHER_INSERT_ITEM)(item);
+#    ifdef VELA_ADDR_LAUNCHER_UPDATE
+    VELA_THUMB_FN(vela_launcher_update_t, VELA_ADDR_LAUNCHER_UPDATE)();
+#    endif
+#    ifdef VELA_ADDR_EVENT_BROADCAST
+    VELA_THUMB_FN(vela_event_broadcast_t, VELA_ADDR_EVENT_BROADCAST)(0x10000u, NULL, 1u);
+#    endif
+    return 0;
+}
+#    define app_launcher_add(id)  _vela_inline_app_launcher_add((id))
 #  endif
 
 #  ifdef VELA_ADDR_APP_LOOKUP

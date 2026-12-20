@@ -116,9 +116,9 @@
       "miwear.watch.o66tc",
       "miwear.watch.o66lj"
     ],
-    "fw_version": "3.1.33",
-    "fw_file": "miwear.watch.o66cn_v3.1.33_full_1426746f.bin",
-    "fw_hash": "1426746f",
+    "fw_version": "3.1.28",
+    "fw_file": "miwear.watch.o66cn_v3.1.28_qemu_dump.bin",
+    "fw_hash": "3128",
     "chip": "BES2700iMP",
     "cpu": "cortex-m33",
     "fpu": "fpv5-sp-d16",
@@ -131,8 +131,8 @@
     "loader": "vnap",
     "elf_type": "ET_REL",
     "symbol_tier": "verified_core",
-    "code_symbols": 51,
-    "data_symbols": 1
+    "code_symbols": 47,
+    "data_symbols": 0
   },
   {
     "slug": "band9pro",

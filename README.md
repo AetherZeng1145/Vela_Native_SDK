@@ -7,18 +7,19 @@
 1. **ARM Cortex-M33 / M55 Thumb-2 `ET_REL` 可重定位内核模块（`.elf`）** —— 通过 `-r -T vela_module.ld` 与 `.init_array`/`.fini_array` 构造/析构表链接，零外部未定义符号、零 `libgcc` helper 泄漏，直连 NuttX `insmod` 加载器。
 2. **Windows 原生 PC 模拟器（`*_sim.exe`）** —— 内置完整 LVGL 9.2.2 与设备屏幕遮罩（圆屏 / 药丸屏 / 方屏）、鼠标模拟触控、实时 FPS HUD 与无头自动截图，无需真机即可完成 UI 布局与交互调试。
 
-> **当前验证状态（4/6 款设备已真实固件 QEMU 全链路通过 —— 含无 `insmod` 的小米手环 11 & 9 Pro！）**
+> **当前验证状态（5/6 款设备已真实固件 QEMU 全链路通过 —— 含全部 3 款无 `insmod` 手环！）**
 > - **小米手环 10 Pro (`band10pro-p67`, `fw 3.101.043`, `336×480`)**：`hello_native`（点击计数 `Native Taps: 1`）+ `perf_demo`（双模块共存、真实 `V` 图标、硬浮点 60Hz 频谱 **54–59 FPS**、`BOOST` 原生系统通知弹窗）全部实机固件验证通过；
 > - **红米手表 6 (`redmi-watch6-p65`, `fw 3.100.043`, `432×514`)**：`hello_native`（点击计数 `Native Taps: 1`）+ `perf_demo`（双模块共存、应用宫格真实 `V` 图标、硬浮点 60Hz 频谱 `Frame #196 | 392 kFPU`）全部一次零崩溃通过（注：`BOOST` 通知弹窗因表冠唤醒触发 QEMU `board_reset` 断点暂未复测）；
 > - **小米手环 11 (`band11`, `fw 4.100.155`, `212×520`, Vela 4 ABI v3，无原厂 `insmod`)**：**VNAP 自重定位扁平载荷 + 纯原生 NSH `mw`/`exec`** 全链路一次零崩溃通过！`hello_native.vnap` (`1,588 B`，点击计数 `Native Taps: 1`) 与 `perf_demo.vnap` (`2,628 B`，硬浮点 60Hz 7 柱频谱 `Frame #712 | 1424 kFPU`、`BOOST` Vela 4 原生系统通知) 全部通过（[qemu_real_band11_perf.png](docs/screenshots/qemu_real_band11_perf.png)）；
+> - **小米手环 10 (`band10`, `fw 3.1.28`, `212×520`, ABI v2，无原厂 `insmod`)**：**VNAP + 纯原生 NSH `mw`/`exec`** 全链路首次零崩溃通过！`hello_native.vnap` (`1,636 B`，点击计数 `Native Taps: 1`，完整 `on_create`/`on_destroy`) 与 `perf_demo.vnap` (`2,676 B`，双应用共存、硬浮点 60Hz 7 柱频谱 `Frame #84 | 168 kFPU`、`BOOST` 弹出带真实橙色 `V` 图标的系统通知提醒) 全部通过（[qemu_real_band10_perf.png](docs/screenshots/qemu_real_band10_perf.png)）；
 > - **小米手环 9 Pro (`band9pro`, `fw 3.1.190`, `336×480`, 混合 ABI v4，无原厂 `insmod`)**：**VNAP + 纯原生 NSH `mw`/`exec`** 全链路首次零崩溃通过！`hello_native.vnap` (`1,600 B`，点击计数 `Native Taps: 1`，完整 `on_create`/`on_destroy`) 与 `perf_demo.vnap` (`2,636 B`，双应用共存、硬浮点 60Hz 频谱 `Frame #876 | 1752 kFPU`、`BOOST` 弹出带真实橙色 `V` 图标的系统通知横幅) 全部通过（[qemu_real_band9pro_perf.png](docs/screenshots/qemu_real_band9pro_perf.png)）；
-> - 仅剩 2 款设备（`redmiwatch5`、`band10`）待真机/QEMU 联调，两者均已完成全量固件符号提取、ARM 交叉编译与 PC 模拟器验证。
+> - 仅剩 1 款设备（`redmiwatch5`）待真机/QEMU 联调，已完成全量固件符号提取、ARM 交叉编译与 PC 模拟器验证。
 
 ### 实机固件运行效果（QEMU 真实零售固件）
 
-| 小米手环 10 Pro (`insmod`) | 小米手环 11 (`VNAP` 免 `insmod`, Vela 4) | 小米手环 9 Pro (`VNAP` 免 `insmod`) |
-| :---: | :---: | :---: |
-| ![Band 10 Pro](docs/screenshots/qemu_real_band10pro_perf.png) | ![Band 11](docs/screenshots/qemu_real_band11_perf.png) | ![Band 9 Pro](docs/screenshots/qemu_real_band9pro_perf.png) |
+| 小米手环 10 Pro (`insmod`) | 小米手环 11 (`VNAP` 免 `insmod`, Vela 4) | 小米手环 10 (`VNAP` 免 `insmod`) | 小米手环 9 Pro (`VNAP` 免 `insmod`) |
+| :---: | :---: | :---: | :---: |
+| ![Band 10 Pro](docs/screenshots/qemu_real_band10pro_perf.png) | ![Band 11](docs/screenshots/qemu_real_band11_perf.png) | ![Band 10](docs/screenshots/qemu_real_band10_perf.png) | ![Band 9 Pro](docs/screenshots/qemu_real_band9pro_perf.png) |
 
 ---
 
@@ -57,7 +58,7 @@
 | `redmiwatch6` | **红米手表 6** (`miwear.watch.p65`) | `miwear.watch.p65_v3.100.043_full_662aa7db.bin` (`662aa7db`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `432×514` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 是 | **37 code** (`verified_core`，**已实机固件验证**) |
 | `redmiwatch5` | **红米手表 5** (`miwear.watch.o65`) | `miwear.watch.o65_v3.100.105_full_987d7afe.bin` (`987d7afe`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `432×514` 方屏 | **NSH `insmod`** (`ET_REL`) + `exec`/`mw` | 否 | **42 code** (`verified_core`，完整交互 UI + FPU，仅 NSH) |
 | `band11` | **小米手环 11** / NFC (`q66cn`, `q66nfc`) | `fw 4.100.155` (QEMU 实机) & `v4.100.179_full_a93678a9.bin` | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `212×520` 药丸屏 | **VNAP + NSH `mw`/`exec`**（无 `insmod`，Vela 4 ABI v3） | 是 | **49 code / 1 data** (`verified_core`，**已实机固件验证**) |
-| `band10` | **小米手环 10** / NFC / 陶瓷 / 耀影金 (`o66cn`, `o66nfc`, `o66tc`, `o66lj`) | `miwear.watch.o66cn_v3.1.33_full_1426746f.bin` (`1426746f`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `212×520` 药丸屏 | **VNAP + NSH `mw`/`exec`**（无 `insmod`） | 是 | **51 code / 1 data** (`verified_core`，VNAP 就绪) |
+| `band10` | **小米手环 10** / NFC / 陶瓷 / 耀影金 (`o66cn`, `o66nfc`, `o66tc`, `o66lj`) | `fw 3.1.28` (QEMU 实机) & `v3.1.33_full_1426746f.bin` | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `212×520` 药丸屏 | **VNAP + NSH `mw`/`exec`**（无 `insmod`） | 是 | **47 code** (`verified_core`，**已实机固件验证**) |
 | `band9pro` | **小米手环 9 Pro** (`miwear.watch.n67cn`) | `miwear.watch.n67cn_v3.1.190_full_77174e6a.bin` (`77174e6a`) | `BES2700iMP` / Cortex-M33 / `fpv5-sp-d16` | `336×480` 方屏 | **VNAP + NSH `mw`/`exec`**（无 `insmod`，ABI v4） | 是 | **48 code / 1 data** (`verified_core`，**已实机固件验证**) |
 
 > **变体共用说明**：经校验，小米手环 10 标准版与 NFC 版（`1426746f`）、小米手环 11 标准版与 NFC 版（`a93678a9`）、小米手环 10 Pro 标准版与陶瓷版（`a4ce8564`）使用**字节级完全一致的全量固件**，直接选用对应的基础 `slug` 即可。
@@ -91,7 +92,7 @@ Vela-Native-SDK/
 │   ├── lvgl/                   # LVGL 9.2.2 源码
 │   ├── lv_conf.h
 │   └── vela_sim_main.c
-├── targets/                    # 8 款设备的分析结果（target.json + symbols.h）与 devices.json
+├── targets/                    # 6 款设备的分析结果（target.json + symbols.h）与 devices.json
 ├── tools/                      # 开发者命令行工具与逆向管线
 │   ├── vela_cli.py             # 主 CLI：devices / new / sim / build / verify / package / analyze
 │   ├── verify_elf.py           # ELF ABI & 零未定义符号安全校验器
@@ -327,7 +328,7 @@ nsh> rmmod hello_native
    - **红色提示 `FW mismatch`**：安装器会自动阻止执行，避免崩溃。
 5. 设备重启后内存模块会被清空（`/data/` 文件仍保留），切回该表盘再次点击 **INSTALL & RUN** 即可重新加载。
 
-### 方式 C：无 `insmod` 设备的 VNAP 自重定位载荷 + 纯原生 NSH（已验证：手环 11 / 9 Pro）
+### 方式 C：无 `insmod` 设备的 VNAP 自重定位载荷 + 纯原生 NSH（已验证：手环 11 / 10 / 9 Pro）
 
 适用设备：`band11`、`band9pro`、`band10`（零售固件均无 `insmod`，但均带完整 NSH `mw` / `exec` / `source`）。
 
