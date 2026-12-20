@@ -35,6 +35,7 @@
 - [5 分钟快速上手](#5-分钟快速上手)
 - [最小原生应用代码走读](#最小原生应用代码走读)
 - [真机安装与部署指南](#真机安装与部署指南)
+  - [HyperOS 4 固件限制与兼容性说明](#hyperos-4-固件限制与兼容性说明)
 - [适配新固件与新设备](#适配新固件与新设备)
 - [开发红线与常见问题 (FAQ)](#开发红线与常见问题-faq)
 
@@ -320,9 +321,9 @@ nsh> lsmod
 nsh> rmmod hello_native
 ```
 
-### 方式 B：Lua 表盘安装器（免拆机，社区主流方式）
+### 方式 B：Lua 表盘安装器（免拆机，仅适用于未封禁 `os.execute` 的 OS3 / 早期固件）
 
-适用设备：`band10pro`、`redmiwatch6`。
+适用设备：`band10pro`（OS3 `3.101.043`）、`redmiwatch6`（OS3 `3.100.043`）等**未启用 HyperOS 4 Lua 沙箱加固**的固件。
 
 1. 运行 `python tools/vela_cli.py package <app>.elf -t <slug> -o dist/<bundle>` 生成 `watchface/` 工程。
 2. 使用社区表盘打包工具（如 EasyFace）将 `watchface/` 打包为 `.bin` 表盘文件。
@@ -331,6 +332,23 @@ nsh> rmmod hello_native
    - **绿色提示 `Firmware matched`**：点击 **INSTALL & RUN**，脚本将 ELF 复制到 `/data/` 并执行 `rmmod` + `insmod`，完成后即可在系统应用列表中打开你的 Native APP。
    - **红色提示 `FW mismatch`**：安装器会自动阻止执行，避免崩溃。
 5. 设备重启后内存模块会被清空（`/data/` 文件仍保留），切回该表盘再次点击 **INSTALL & RUN** 即可重新加载。
+
+### HyperOS 4 固件限制与兼容性说明
+
+经对 **小米手环 10 Pro HyperOS 4 全量固件（`miwear.watch.p67cn`，`fw 4.103.053`）** 的 `vela_ap.bin` 进行实证分析，升级至 HyperOS 4 后存在以下关键限制：
+
+1. **表盘 Lua 沙箱已封堵命令执行与系统文件操作**：
+   - 在 `mlua` 入口 `pmain()` 中，`os.execute`、`os.remove`、`os.rename`、`os.exit`、`os.tmpname` 均被显式置为 `nil`；
+   - `io.popen`、`io.tmpfile` 同样被显式置为 `nil`；
+   - `io.open`、`io.lines`、`io.input`、`io.output` 全部被路径校验 C 闭包接管限制访问范围。
+   - **影响**：零售真机一旦升级至已包含该沙箱策略的 HyperOS 4 固件，**所有基于 Lua 表盘 `os.execute` 触发 NSH / `insmod` 的免拆机安装链路均会失效**（包含社区主流的 Lua 引导表盘与同类模块管理器激活入口）。
+2. **QuickApp（AIOTJS / QuickJS）接口边界**：
+   - OS4 内置的 QuickApp 运行时仅暴露标准 `system.*` / `service.*` 沙箱模块（如 `system.app`、`system.file`、`system.geolocation`、`system.sensor`、`system.storage` 等），未提供任何 NSH / 进程执行 / 内核模块加载接口，且未内置完整 WAMR/WebAssembly 运行时。
+3. **OTA 固件包签名限制**：
+   - 官方 OTA 包携带完整的 `META-INF/MANIFEST.MF`、`CERT.SF`、`CERT.RSA` 签名校验文件，零售机无法刷入未经官方签名的修改固件包。
+4. **当前可用范围汇总**：
+   - **OS3 / 未封禁 `os.execute` 的固件**：可正常使用 Lua 表盘免拆机部署与本 SDK 全部原生能力（**如需在零售真机上运行原生应用，请勿升级至 HyperOS 4**）；
+   - **HyperOS 4（`4.103.053` 及更高版本）**：NuttX 内核中仍保留 NSH `insmod` / `rmmod` / `lsmod` 与 `posix_spawn`，因此仍可在 **QEMU 模拟器 / 串口 / 工程调试环境** 下开发与加载原生模块；面向无调试口的 OS4 零售真机分发应用则需走官方 **Vela QuickApp（`.rpk`）**。
 
 ### 方式 C：无 `insmod` 设备的 VNAP 自重定位载荷 + 纯原生 NSH（已验证：手环 11 / 10 / 9 Pro）
 
