@@ -48,6 +48,24 @@ DEVICE_CATALOG = {
         "rodata_delta": 0x2C080000,
         "fw_version_fallback": "3.1.190",
     },
+    "band9pro_3175": {
+        "name": "Xiaomi Smart Band 9 Pro",
+        "name_zh": "小米手环 9 Pro",
+        "code": "miwear.watch.n67cn",
+        "chip": "BES2700iMP",
+        "cpu": "cortex-m33",
+        "fpu": "fpv5-sp-d16",
+        "screen_w": 336,
+        "screen_h": 480,
+        "screen_shape": "rect",
+        "app_abi": 4,
+        "ibus": 0x0C080000,
+        "call_base": 0x2C080000,
+        "rodata_delta": 0x2C080000,
+        "fw_version_fallback": "3.1.175",
+        "loader_override": "vnap",
+        "family": "band9pro",
+    },
     "band10": {
         "name": "Xiaomi Smart Band 10",
         "name_zh": "小米手环 10 / 10 NFC / 陶瓷版 / 耀影金",
@@ -310,6 +328,61 @@ CURATED_SYMBOLS = {
         },
         "data": {},
     },
+    ("band9pro_3175", "3.1.175"): {
+        "tier": "verified_core",
+        "code": {
+            "snprintf": 0x0C0E8DD8,
+            "app_lookup": 0x0C449334,
+            "malloc": 0x0C0F24E0,
+            "free": 0x0C0F1B00,
+            "open": 0x0C37F760,
+            "read": 0x0C37F9EA,
+            "close": 0x0C37EFF8,
+            "lseek": 0x0C37F648,
+            "lv_timer_create": 0x0C25CB8C,
+            "lv_timer_delete": 0x0C25B4B8,
+            "lv_obj_create": 0x0C241E3C,
+            "lv_label_create": 0x0C261660,
+            "lv_label_set_text": 0x0C266C28,
+            "lv_btn_create": 0x0C25BBA8,
+            "lv_image_create": 0x0C261644,
+            "lv_arc_create": 0x0C25BB1C,
+            "lv_obj_set_width": 0x0C23BF66,
+            "lv_obj_set_height": 0x0C23BF98,
+            "lv_obj_set_size": 0x0C23DDE0,
+            "lv_obj_align": 0x0C23DE6A,
+            "lv_obj_add_event_cb": 0x0C244F3C,
+            "lv_obj_set_local_style_prop": 0x0C245CAE,
+            "lv_obj_set_style_bg_color": 0x0C245D5E,
+            "lv_obj_set_style_bg_opa": 0x0C245D6E,
+            "app_launcher_add": 0x0C2A7CB8,
+            "lvx_notification_insert_message": 0x0C4F1C44,
+            "nsh_cmd_exec": 0x0C0FE4FC,
+            "pm_app_install": 0x0C44B5D0,
+            "pm_app_is_hidden": 0x0C449130,
+            "pm_app_recover": 0x0C449C24,
+            "pm_app_set_hidden": 0x0C449B6C,
+            "pm_app_uninstall": 0x0C4490E4,
+            "pm_app_unregister": 0x0C44B790,
+            "pm_app_update_notify": 0x0C449B40,
+            "pm_widgets_add": 0x0C449CE0,
+            "pm_widgets_remove": 0x0C449104,
+            "screen_session_restore_default": 0x0C44EA14,
+            "screen_session_set_auto_brightness": 0x0C44EB0C,
+            "screen_session_set_brightness_value": 0x0C44EB9C,
+            "screen_session_set_full_power": 0x0C44EC1C,
+            "screen_session_set_keepon": 0x0C44E608,
+            "screen_session_set_touch_palm": 0x0C44DB18,
+            "screen_session_set_wrist_drop": 0x0C44DACC,
+            "screen_session_start": 0x0C44E804,
+            "screen_session_stop": 0x0C44E890,
+            "screen_set_keepon": 0x0C44E748,
+            "screen_turn_off": 0x0C44E798,
+            "screen_turn_on": 0x0C450978,
+            "syslog": 0x0C0EBB70,
+        },
+        "data": {},
+    },
     ("band10", "3.1.33"): {
         "tier": "verified_core",
         "code": {
@@ -545,6 +618,9 @@ def analyze_device(slug: str) -> dict:
         loader_mode = "insmod"
     elif has_dlopen:
         loader_mode = "dlopen"
+    # Firmware may lack insmod/dlopen but still support the SDK's self-relocating
+    # VNAP payload loaded through the native NSH (mw/exec/source).
+    loader_mode = cfg.get("loader_override", loader_mode)
 
     code_syms: Dict[str, int] = {}
     data_syms: Dict[str, int] = {}
@@ -764,6 +840,8 @@ def analyze_device(slug: str) -> dict:
             "data": {k: f"0x{v:08X}" for k, v in sorted(data_syms.items())},
         },
     }
+    if cfg.get("family"):
+        result["family"] = cfg["family"]
     return result
 
 
@@ -789,6 +867,10 @@ def write_target_files(res: dict):
     # 3. target.cmake
     slug_upper = slug.upper()
     fw_int = re.sub(r"[^0-9]", "", fw_ver) or "0"
+    family = res.get("family", "")
+    family_define = ""
+    if family and family != slug:
+        family_define = f"    -DVELA_TARGET_{family.upper()}=1\n"
     cmake_txt = f"""# Auto-generated Vela Native SDK target configuration for {res['name']} ({res['code']})
 set(VELA_TARGET_SLUG "{slug}")
 set(VELA_TARGET_NAME "{res['name']}")
@@ -821,7 +903,7 @@ set(VELA_TARGET_COMPILE_OPTIONS
     -fdata-sections
     -fno-function-sections
     -DVELA_TARGET_{slug_upper}=1
-    -DVELA_FW_VERSION={fw_int}
+{family_define}    -DVELA_FW_VERSION={fw_int}
     -DVELA_APP_ABI_VERSION={res['app_abi_version']}
     -DVELA_SCREEN_W={res['screen']['width']}
     -DVELA_SCREEN_H={res['screen']['height']}

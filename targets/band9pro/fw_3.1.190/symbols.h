@@ -40,6 +40,7 @@
 #define VELA_ADDR_MALLOC                                 ((uintptr_t)0x0C0F1170u)
 #define VELA_ADDR_NSH_CMD_EXEC                           ((uintptr_t)0x0C1001BCu)
 #define VELA_ADDR_OPEN                                   ((uintptr_t)0x0C37E30Cu)
+#define VELA_ADDR_LSEEK                                  ((uintptr_t)0x0C37E1F4u)
 #define VELA_ADDR_PM_APP_INSTALL                         ((uintptr_t)0x0C4497CCu)
 #define VELA_ADDR_PM_APP_IS_HIDDEN                       ((uintptr_t)0x0C4465B0u)
 #define VELA_ADDR_PM_APP_RECOVER                         ((uintptr_t)0x0C447514u)

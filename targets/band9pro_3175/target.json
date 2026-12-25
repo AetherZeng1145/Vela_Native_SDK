@@ -1,0 +1,52 @@
+{
+  "slug": "band9pro_3175",
+  "name": "Xiaomi Smart Band 9 Pro",
+  "name_zh": "小米手环 9 Pro",
+  "code": "miwear.watch.n67cn",
+  "compatible_codes": [
+    "miwear.watch.n67cn"
+  ],
+  "fw_version": "3.1.175",
+  "fw_file": "miwear.watch.n67cn_v3.1.175_full_a8274e4c.bin",
+  "fw_hash": "a8274e4c",
+  "chip": "BES2700iMP",
+  "cpu": "cortex-m33",
+  "fpu": "fpv5-sp-d16",
+  "float_abi": "hard",
+  "screen": {
+    "width": 336,
+    "height": 480,
+    "shape": "rect"
+  },
+  "app_abi_version": 4,
+  "memory_map": {
+    "firmware_size": 7774696,
+    "ibus_base": "0x0C080000",
+    "call_base": "0x2C080000",
+    "rodata_delta": "0x2C080000",
+    "data_flash_va": "0x2C7D0E94",
+    "sram_data_start": "0x200970C8",
+    "sram_data_end": "0x200B02A8"
+  },
+  "capabilities": {
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "has_insmod": false,
+    "has_dlopen": false,
+    "has_lua": true,
+    "has_quickjs": true,
+    "nsh_command_count": 66,
+    "symbol_tier": "verified_core"
+  },
+  "properties": {
+    "ro.product.device.screenshape": "2",
+    "ro.product.device.devicetype": "2",
+    "ro.product.device.screendensity": "2.1"
+  },
+  "family": "band9pro",
+  "default_fw": "3.1.175",
+  "symbol_counts": {
+    "code": 49,
+    "data": 1
+  }
+}

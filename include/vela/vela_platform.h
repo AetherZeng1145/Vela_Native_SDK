@@ -8,6 +8,8 @@
 
 #if defined(VELA_SIMULATOR)
 #  include "vela_sim_bridge.h"
+#elif defined(VELA_TARGET_BAND9PRO_3175)
+#  include "band9pro_3175/symbols_dispatch.h"
 #elif defined(VELA_TARGET_BAND9PRO)
 #  include "band9pro/symbols_dispatch.h"
 #elif defined(VELA_TARGET_BAND10)

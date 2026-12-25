@@ -157,7 +157,33 @@
     "loader": "vnap",
     "elf_type": "ET_REL",
     "symbol_tier": "verified_core",
-    "code_symbols": 48,
+    "code_symbols": 49,
+    "data_symbols": 1
+  },
+  {
+    "slug": "band9pro_3175",
+    "name": "Xiaomi Smart Band 9 Pro",
+    "name_zh": "小米手环 9 Pro",
+    "code": "miwear.watch.n67cn",
+    "compatible_codes": [
+      "miwear.watch.n67cn"
+    ],
+    "fw_version": "3.1.175",
+    "fw_file": "miwear.watch.n67cn_v3.1.175_full_a8274e4c.bin",
+    "fw_hash": "a8274e4c",
+    "chip": "BES2700iMP",
+    "cpu": "cortex-m33",
+    "fpu": "fpv5-sp-d16",
+    "screen": {
+      "width": 336,
+      "height": 480,
+      "shape": "rect"
+    },
+    "app_abi_version": 4,
+    "loader": "vnap",
+    "elf_type": "ET_REL",
+    "symbol_tier": "verified_core",
+    "code_symbols": 49,
     "data_symbols": 1
   },
   {
