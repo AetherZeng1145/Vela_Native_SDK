@@ -50,7 +50,8 @@
     "lv_btn_create": "0x0C25CEE8",
     "lv_image_create": "0x0C25C3A0",
     "lv_label_create": "0x0C25C3BC",
-    "pm_widgets_remove": "0x0C43F7D0"
+    "pm_widgets_remove": "0x0C43F7D0",
+    "handle_touchpad_left_event": "0x0C44FE0C"
   },
   "data": {
     "g_packagemanager_api": "0x200A1D94"

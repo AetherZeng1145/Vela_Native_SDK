@@ -138,17 +138,68 @@ def find_masked_matches(
     return hits
 
 
+def discover_code_segments(ap: bytes, ibus_base: int, call_base: Optional[int] = None) -> List[Tuple[str, int, int, int]]:
+    """Auto-discover BES2700 executable segments: list of (kind, va_start, va_end, file_off).
+
+    Handles:
+      - Flash main code (call_base / ibus_base / dbus_base)
+      - PSRAM XIP code copied from Flash to 0x3C000000 (executed via I-Bus 0x1C000000)
+      - SRAM fast code copied from Flash to 0x20xxxxxx (executed via BES2700 I-Bus 0x002xxxxx..0x003xxxxx)
+    """
+    addr_base = call_base if call_base is not None else ibus_base
+    dbus_base = ibus_base + 0x20000000 if ibus_base < 0x20000000 else ibus_base
+    segs: List[Tuple[str, int, int, int]] = []
+    segs.append(("flash", addr_base, addr_base + len(ap), 0))
+    if ibus_base != addr_base:
+        segs.append(("flash_ibus", ibus_base, ibus_base + len(ap), 0))
+    if dbus_base != addr_base:
+        segs.append(("flash_dbus", dbus_base, dbus_base + len(ap), 0))
+
+    lim = min(len(ap) - 16, 0x2000)
+    seen = set()
+    for i in range(0, lim, 4):
+        w0, w1, w2 = struct.unpack_from("<3I", ap, i)
+        # Pattern: (flash_src, ram_dst, flash_end) where flash_src < flash_end inside ap
+        if dbus_base <= w0 < w2 <= dbus_base + len(ap) and (w2 - w0) >= 0x1000:
+            sz = w2 - w0
+            fo = w0 - dbus_base
+            # PSRAM code: dst == 0x3C000000 -> I-Bus 0x1C000000
+            if 0x3C000000 <= w1 < 0x3C400000:
+                va_i = (w1 - 0x20000000)
+                key = ("psram", va_i, sz)
+                if key not in seen:
+                    seen.add(key)
+                    segs.append(("psram", va_i, va_i + sz, fo))
+            # SRAM code: dst in 0x20000000..0x20300000 -> BES2700 I-Bus alias = dst - 0x20000000 + 0x00200000
+            elif 0x20000000 <= w1 < 0x20300000:
+                va_i = (w1 - 0x20000000) + 0x00200000
+                key = ("sram_code", va_i, sz)
+                if key not in seen:
+                    seen.add(key)
+                    segs.append(("sram_code", va_i, va_i + sz, fo))
+    return segs
+
+
+def va_to_seg(va: int, segs: List[Tuple[str, int, int, int]]) -> Optional[Tuple[str, int, int, int, int]]:
+    """Map a runtime VA to (kind, va_start, va_end, file_off, exact_file_off)."""
+    v = va & ~1
+    for kind, vs, ve, fo in segs:
+        if vs <= v < ve:
+            return (kind, vs, ve, fo, fo + (v - vs))
+    return None
+
+
 def find_data_map_from_reset(ap: bytes, dbus_base: int = 0x2C080000) -> Optional[Tuple[int, int, int]]:
     """Locate (data_flash_off, sram_start, sram_end) from BES2700 startup literal pool."""
     # Search first 16 KB for a (flash_va, sram_start, sram_end) triplet where
-    # dbus_base < flash_va < dbus_base + len(ap) and 0x20000000 <= sram_start < sram_end < 0x20200000
+    # dbus_base < flash_va < dbus_base + len(ap) and 0x20000000 <= sram_start < sram_end < 0x20300000
     lim = min(len(ap) - 16, 0x4000)
     for i in range(0, lim, 4):
         w0, w1, w2 = struct.unpack_from("<3I", ap, i)
-        if dbus_base + 0x100000 < w0 < dbus_base + len(ap) and 0x20000000 <= w1 < w2 < 0x20200000:
+        if dbus_base + 0x100000 < w0 < dbus_base + len(ap) and 0x20000000 <= w1 < w2 < 0x20300000:
             if (w2 - w1) <= (dbus_base + len(ap) - w0) and (w2 - w1) >= 0x4000:
                 return (w0 - dbus_base, w1, w2)
-        if 0x20000000 <= w0 < w1 < 0x20200000 and dbus_base + 0x100000 < w2 < dbus_base + len(ap):
+        if 0x20000000 <= w0 < w1 < 0x20300000 and dbus_base + 0x100000 < w2 < dbus_base + len(ap):
             if (w1 - w0) <= (dbus_base + len(ap) - w2) and (w1 - w0) >= 0x4000:
                 return (w2 - dbus_base, w0, w1)
     return None
@@ -160,30 +211,85 @@ def port_symbols(
     target_ap: bytes,
     ibus_base: int,
     search_radius: int = 0x80000,
+    call_base: Optional[int] = None,
+    abi_version: int = 4,
 ) -> Tuple[dict, dict]:
-    """Two-pass symbol porter with local median-delta tie-breaking & .data vtable lookup."""
+    """Two-pass segment-aware symbol porter with veneer unwrapping & structural gates.
+
+    Supports both ABI v4 (LVGL 8, e.g. Band 9 Pro) and ABI v2 (LVGL 9, e.g. Band 10 / 10 Pro / Watch 6),
+    as well as BES2700 PSRAM (0x1Cxxxxxx) / SRAM-code (0x002xxxxx..0x003xxxxx) segments and Flash veneers.
+    """
+    addr_base = call_base if call_base is not None else ibus_base
+    dbus_base = ibus_base + 0x20000000 if ibus_base < 0x20000000 else ibus_base
+    g_segs = discover_code_segments(golden_ap, ibus_base, call_base)
+    t_segs = discover_code_segments(target_ap, ibus_base, call_base)
+
+    def _find_target_seg(kind: str, g_vs: int) -> Optional[Tuple[str, int, int, int]]:
+        cands = [s for s in t_segs if s[0] == kind]
+        if not cands:
+            return None
+        return min(cands, key=lambda s: abs(s[1] - g_vs))
+
     code_out: Dict[str, str] = {}
     report: Dict[str, dict] = {}
     code_in: Dict[str, str] = golden_syms.get("code", {})
-    deferred: List[Tuple[str, int, List[int], int]] = []
+    # deferred entries: (name, g_fo, best_hits, used_win, is_veneer, t_seg, g_seg_fo_base)
+    deferred: List[Tuple[str, int, List[int], int, bool, Tuple[str, int, int, int], int]] = []
+
+    def _emit_va(matched_fo: int, t_seg: Tuple[str, int, int, int], was_veneer: bool) -> int:
+        t_kind, t_vs, _t_ve, t_fo0 = t_seg
+        t_va = t_vs + (matched_fo - t_fo0)
+        if was_veneer:
+            # Prefer matching Flash veneer in target if one exists (keeps identical call bus)
+            veneer_pat = b"\x5f\xf8\x00\xf0" + struct.pack("<I", t_va | 1)
+            vpos = target_ap.find(veneer_pat)
+            if vpos >= 0 and (vpos & 3) == 0:
+                return addr_base + vpos
+        return t_va
 
     # Pass 1: Collect unique matches first (stop_at_ret prevents literal-pool drift!)
     for name, addr_s in sorted(code_in.items()):
         g_va = int(addr_s, 16)
-        g_off = g_va - ibus_base
+        mapped = va_to_seg(g_va, g_segs)
+        if mapped is None:
+            report[name] = {"golden": addr_s, "ported": None, "ok": False}
+            continue
+        g_kind, g_vs, g_ve, g_fo0, g_fo = mapped
+        was_veneer = False
+        # Unwrap ARM Thumb-2 long-branch veneer: `5f f8 00 f0 <u32 target>` (LDR.W PC, [PC, #0])
+        if g_fo + 8 <= len(golden_ap) and golden_ap[g_fo : g_fo + 4] == b"\x5f\xf8\x00\xf0":
+            real_va = struct.unpack_from("<I", golden_ap, g_fo + 4)[0] & ~1
+            rmap = va_to_seg(real_va, g_segs)
+            if rmap is not None:
+                g_kind, g_vs, g_ve, g_fo0, g_fo = rmap
+                was_veneer = True
+
+        t_seg = _find_target_seg(g_kind, g_vs)
+        if t_seg is None:
+            report[name] = {"golden": addr_s, "ported": None, "ok": False}
+            continue
+        _tk, t_vs, t_ve, t_fo0 = t_seg
+        t_seg_lo = t_fo0
+        t_seg_hi = min(len(target_ap), t_fo0 + (t_ve - t_vs))
+        # Expected file offset in target segment based on relative offset within segment
+        rel_in_seg = g_fo - g_fo0
+        t_est_fo = t_fo0 + rel_in_seg
+
         matched_off: Optional[int] = None
         best_hits: List[int] = []
         used_win = 0
 
         for win, stop_ret in ((64, True), (96, True), (48, True), (32, True)):
-            if g_off + win > len(golden_ap):
+            if g_fo + win > len(golden_ap):
                 continue
-            pv, pm = mask_thumb_stream(golden_ap[g_off : g_off + win], stop_at_ret=stop_ret)
+            pv, pm = mask_thumb_stream(golden_ap[g_fo : g_fo + win], stop_at_ret=stop_ret)
             if len(pv) < 20:
                 continue
-            hits = find_masked_matches(target_ap, pv, pm, g_off - search_radius, g_off + search_radius, max_hits=64)
+            lo = max(t_seg_lo, t_est_fo - search_radius)
+            hi = min(t_seg_hi, t_est_fo + search_radius)
+            hits = find_masked_matches(target_ap, pv, pm, lo, hi, max_hits=64)
             if not hits:
-                hits = find_masked_matches(target_ap, pv, pm, 0, len(target_ap), max_hits=64)
+                hits = find_masked_matches(target_ap, pv, pm, t_seg_lo, t_seg_hi, max_hits=64)
             if len(hits) == 1:
                 matched_off = hits[0]
                 used_win = len(pv)
@@ -193,79 +299,92 @@ def port_symbols(
                 used_win = len(pv)
 
         if matched_off is not None:
-            t_va = ibus_base + matched_off
+            t_va = _emit_va(matched_off, t_seg, was_veneer)
             code_out[name] = f"0x{t_va:08X}"
             report[name] = {
                 "golden": addr_s,
                 "ported": f"0x{t_va:08X}",
-                "delta": matched_off - g_off,
+                "delta": (matched_off - t_fo0) - rel_in_seg,
                 "win": used_win,
                 "candidates": 1,
                 "ok": True,
+                "seg_kind": g_kind,
+                "g_fo": g_fo,
+                "t_fo": matched_off,
+                "sym_base": t_vs,
             }
         else:
-            deferred.append((name, g_off, best_hits, used_win))
+            deferred.append((name, g_fo, best_hits, used_win, was_veneer, t_seg, g_fo0))
 
-    # Build sorted list of uniquely-matched (golden_off, delta) anchors for Pass 2!
-    anchors = sorted(
-        (int(r["golden"], 16) - ibus_base, r["delta"])
-        for r in report.values()
-        if r.get("ok") and r.get("candidates") == 1
-    )
+    # Build per-segment sorted list of uniquely-matched (g_rel, seg_delta) anchors for Pass 2!
+    anchors_by_kind: Dict[str, List[Tuple[int, int]]] = {}
+    for r in report.values():
+        if r.get("ok") and r.get("candidates") == 1:
+            anchors_by_kind.setdefault(r["seg_kind"], []).append((r["g_fo"], r["t_fo"] - r["g_fo"]))
+    for k in anchors_by_kind:
+        anchors_by_kind[k].sort()
 
-    def estimate_delta(g_off: int) -> int:
-        if not anchors:
-            return 0
-        # Use anchors within +-128 KB if any exist (same subsystem: libc vs lvgl vs miwear!),
-        # otherwise fall back to nearest 3 anchors.
-        local = [a for a in anchors if abs(a[0] - g_off) <= 0x20000]
-        pool = sorted(local, key=lambda a: abs(a[0] - g_off))[:3] if local else sorted(anchors, key=lambda a: abs(a[0] - g_off))[:3]
+    def estimate_fo_delta(seg_kind: str, g_fo: int, fallback: int = 0) -> int:
+        anc = anchors_by_kind.get(seg_kind) or anchors_by_kind.get("flash") or []
+        if not anc:
+            return fallback
+        local = [a for a in anc if abs(a[0] - g_fo) <= 0x20000]
+        pool = sorted(local, key=lambda a: abs(a[0] - g_fo))[:3] if local else sorted(anc, key=lambda a: abs(a[0] - g_fo))[:3]
         ds = sorted(d for _, d in pool)
-        if len(ds) == 2:
-            return (ds[0] + ds[1]) // 2
-        return ds[len(ds) // 2]
+        return (ds[0] + ds[1]) // 2 if len(ds) == 2 else ds[len(ds) // 2]
 
-    # Pass 2: Resolve ambiguous short stubs (lv_*_create, malloc, free, syslog) using subsystem-local delta
-    # + strict 1-to-1 injective assignment (two distinct symbols NEVER map to the same address!)
-    used_offsets = {int(v, 16) - ibus_base for v in code_out.values()}
-    for name, g_off, hits, used_win in sorted(deferred, key=lambda x: x[1]):
-        est_d = estimate_delta(g_off)
-        expected_off = g_off + est_d
-        # Always perform an untruncated local scan around expected_off so early hits never crowd out the real match!
-        pv, pm = mask_thumb_stream(golden_ap[g_off : g_off + 32], stop_at_ret=True)
-        local_hits = find_masked_matches(target_ap, pv, pm, expected_off - 0x8000, expected_off + 0x8000, max_hits=512)
+    # Pass 2: Resolve ambiguous short stubs using segment-local delta + 1-to-1 assignment
+    used_offsets = {r["t_fo"] for r in report.values() if r.get("ok")}
+    for name, g_fo, hits, used_win, was_veneer, t_seg, g_fo0 in sorted(deferred, key=lambda x: x[1]):
+        t_kind, t_vs, t_ve, t_fo0 = t_seg
+        t_seg_lo = t_fo0
+        t_seg_hi = min(len(target_ap), t_fo0 + (t_ve - t_vs))
+        est_d = estimate_fo_delta(t_kind, g_fo, fallback=(t_fo0 - g_fo0))
+        expected_fo = g_fo + est_d
+        pv, pm = mask_thumb_stream(golden_ap[g_fo : g_fo + 32], stop_at_ret=True)
+        local_hits = find_masked_matches(
+            target_ap, pv, pm, max(t_seg_lo, expected_fo - 0xC000), min(t_seg_hi, expected_fo + 0xC000), max_hits=512
+        )
+        if not local_hits:
+            local_hits = find_masked_matches(
+                target_ap, pv, pm, max(t_seg_lo, expected_fo - 0x28000), min(t_seg_hi, expected_fo + 0x28000), max_hits=512
+            )
+        if not local_hits:
+            local_hits = find_masked_matches(target_ap, pv, pm, t_seg_lo, t_seg_hi, max_hits=512)
         if local_hits:
             hits = local_hits
             used_win = len(pv)
         avail = [h for h in hits if h not in used_offsets] or hits
         if avail:
-            g_tail = golden_ap[g_off : g_off + min(used_win, 16)]
+            g_tail = golden_ap[g_fo : g_fo + min(used_win, 16)]
             def rank_hit(h: int) -> Tuple[int, int, int]:
                 t_tail = target_ap[h : h + len(g_tail)]
                 exact_eq = 0 if t_tail == g_tail else 1
-                dist = abs(h - expected_off)
+                dist = abs(h - expected_fo)
                 bucket = 0 if dist <= 0x8000 else 1
                 return (bucket, exact_eq, dist)
             best = min(avail, key=rank_hit)
             used_offsets.add(best)
-            t_va = ibus_base + best
+            t_va = _emit_va(best, t_seg, was_veneer)
             code_out[name] = f"0x{t_va:08X}"
             report[name] = {
                 "golden": code_in[name],
                 "ported": f"0x{t_va:08X}",
-                "delta": best - g_off,
+                "delta": (best - t_fo0) - (g_fo - g_fo0),
                 "win": used_win,
                 "candidates": len(hits),
                 "ok": True,
+                "seg_kind": t_kind,
+                "g_fo": g_fo,
+                "t_fo": best,
+                "sym_base": t_vs,
             }
         else:
             report[name] = {"golden": code_in[name], "ported": None, "ok": False}
 
-    # Structural self-correction & cross-verification (100% deterministic, zero-guesswork!)
-    dbus_base = ibus_base + 0x20000000
-
-    def _decode_bl(ap: bytes, va: int) -> Optional[int]:
-        off = va - ibus_base
+    # Structural self-correction & cross-verification
+    def _decode_bl(ap: bytes, va: int, base: int) -> Optional[int]:
+        off = va - base
         if off < 0 or off + 4 > len(ap):
             return None
         hw1, hw2 = struct.unpack_from("<HH", ap, off)
@@ -281,82 +400,144 @@ def port_symbols(
             imm -= 1 << 25
         return (va + 4 + imm) & 0xFFFFFFFF
 
-    # Gate A: lv_obj_invalidate is ALWAYS the first BL inside lv_image_set_src (+12)
-    if "lv_image_set_src" in code_out and "lv_obj_invalidate" in code_out:
-        inv_va = _decode_bl(target_ap, int(code_out["lv_image_set_src"], 16) + 12)
-        if inv_va and ibus_base <= inv_va < ibus_base + len(target_ap):
+    # Gate A (LVGL 8 ABI 4): lv_obj_invalidate is ALWAYS the first BL inside lv_image_set_src (+12)
+    if abi_version == 4 and "lv_image_set_src" in code_out and "lv_obj_invalidate" in code_out:
+        base_isrc = report["lv_image_set_src"]["sym_base"]
+        inv_va = _decode_bl(target_ap, int(code_out["lv_image_set_src"], 16) + 12, base_isrc)
+        if inv_va and base_isrc <= inv_va < base_isrc + len(target_ap):
             code_out["lv_obj_invalidate"] = f"0x{inv_va:08X}"
 
-    # Gate B: lv_image_create / lv_label_create / lv_arc_create / lv_btn_create verified by lv_obj_class_t.name!
-    widget_names = {
-        "lv_image_create": b"image",
-        "lv_label_create": b"label",
-        "lv_arc_create": b"arc",
-        "lv_btn_create": b"btn",
-    }
-    if any(k in code_out for k in widget_names):
-        # Scan all 24-byte `push {r3,r4,r7,lr}; mov r1,r0; add r7,sp,#0; ldr r0,[pc,#16]` stubs
-        stub_prefix = bytes.fromhex("98b5014600af0448")
-        pos = 0
-        found_widgets: Dict[bytes, int] = {}
-        while True:
-            i = target_ap.find(stub_prefix, pos)
-            if i < 0:
-                break
-            if (i & 1) == 0 and i + 28 <= len(target_ap):
-                cls_ptr = struct.unpack_from("<I", target_ap, i + 24)[0]
-                if dbus_base <= cls_ptr < dbus_base + len(target_ap) - 32:
-                    name_ptr = struct.unpack_from("<I", target_ap, (cls_ptr - dbus_base) + 20)[0]
-                    if dbus_base <= name_ptr < dbus_base + len(target_ap) - 16:
-                        raw_nm = target_ap[name_ptr - dbus_base : name_ptr - dbus_base + 16].split(b"\x00")[0]
-                        if raw_nm in widget_names.values() and raw_nm not in found_widgets:
-                            found_widgets[raw_nm] = ibus_base + i
-            pos = i + 2
-        for sym_k, want_nm in widget_names.items():
-            if sym_k in code_out and want_nm in found_widgets:
-                code_out[sym_k] = f"0x{found_widgets[want_nm]:08X}"
+    # Gate B (LVGL 8 ABI 4): lv_*_create verified by lv_obj_class_t.name at +20!
+    if abi_version == 4:
+        widget_names = {
+            "lv_image_create": b"image",
+            "lv_label_create": b"label",
+            "lv_arc_create": b"arc",
+            "lv_btn_create": b"btn",
+        }
+        if any(k in code_out for k in widget_names):
+            stub_prefix = bytes.fromhex("98b5014600af0448")
+            pos = 0
+            found_widgets: Dict[bytes, int] = {}
+            while True:
+                i = target_ap.find(stub_prefix, pos)
+                if i < 0:
+                    break
+                if (i & 1) == 0 and i + 28 <= len(target_ap):
+                    cls_ptr = struct.unpack_from("<I", target_ap, i + 24)[0]
+                    if dbus_base <= cls_ptr < dbus_base + len(target_ap) - 32:
+                        name_ptr = struct.unpack_from("<I", target_ap, (cls_ptr - dbus_base) + 20)[0]
+                        if dbus_base <= name_ptr < dbus_base + len(target_ap) - 16:
+                            raw_nm = target_ap[name_ptr - dbus_base : name_ptr - dbus_base + 16].split(b"\x00")[0]
+                            if raw_nm in widget_names.values() and raw_nm not in found_widgets:
+                                found_widgets[raw_nm] = addr_base + i
+                pos = i + 2
+            for sym_k, want_nm in widget_names.items():
+                if sym_k in code_out and want_nm in found_widgets:
+                    code_out[sym_k] = f"0x{found_widgets[want_nm]:08X}"
 
-    # Port data symbol g_packagemanager_api via unique vtable match (pm_app_install | 1) in .data!
+    # Port data symbols (g_packagemanager_api via vtable; generic SRAM/rodata globals via literal-pool xref)
     data_out: Dict[str, str] = {}
     if "g_packagemanager_api" in golden_syms.get("data", {}) and "pm_app_install" in code_out:
         pm_va = int(code_out["pm_app_install"], 16)
-        needle = struct.pack("<I", pm_va | 1)
-        hits = [i for i in range(0, len(target_ap) - 4, 4) if target_ap[i : i + 4] == needle]
+        pm_ibus = (pm_va - 0x20000000) if pm_va >= 0x20000000 else pm_va
+        hits = []
+        for cand_va in (pm_va | 1, pm_ibus | 1):
+            needle = struct.pack("<I", cand_va)
+            hits = [i for i in range(0, len(target_ap) - 4, 4) if target_ap[i : i + 4] == needle]
+            if len(hits) == 1:
+                break
         dmap = find_data_map_from_reset(target_ap, dbus_base)
         if len(hits) == 1 and dmap is not None:
             data_flash_off, sram_start, sram_end = dmap
             sram_va = sram_start + (hits[0] - data_flash_off)
             if sram_start <= sram_va < sram_end:
                 data_out["g_packagemanager_api"] = f"0x{sram_va:08X}"
-            # Gate C: Cross-lock all 8 pm_* vtable entries directly from .data vtable!
-            vt_names = [
-                "pm_app_install", "pm_app_recover", "pm_app_uninstall", "pm_app_unregister",
-                "pm_app_update_notify", "pm_widgets_add", "pm_widgets_remove", "pm_app_set_hidden",
-            ]
-            vt_words = struct.unpack_from("<8I", target_ap, hits[0])
-            for nm, w in zip(vt_names, vt_words):
-                if nm in code_out and ibus_base <= (w & ~1) < ibus_base + len(target_ap):
-                    code_out[nm] = f"0x{w & ~1:08X}"
+            if abi_version == 4:
+                vt_names = [
+                    "pm_app_install", "pm_app_recover", "pm_app_uninstall", "pm_app_unregister",
+                    "pm_app_update_notify", "pm_widgets_add", "pm_widgets_remove", "pm_app_set_hidden",
+                ]
+                vt_words = struct.unpack_from("<8I", target_ap, hits[0])
+                for nm, w in zip(vt_names, vt_words):
+                    if nm in code_out and addr_base <= (w & ~1) < addr_base + len(target_ap):
+                        code_out[nm] = f"0x{w & ~1:08X}"
+
+    # Generic SRAM (0x20xxxxxx) or Flash rodata (0x2Cxxxxxx) data symbols via literal-pool xref matching
+    for dname, daddr_s in golden_syms.get("data", {}).items():
+        if dname in data_out:
+            continue
+        gd_va = int(daddr_s, 16)
+        is_sram = (0x20000000 <= gd_va < 0x20400000)
+        is_rodata = (dbus_base <= gd_va < dbus_base + len(golden_ap) - 32)
+        if not (is_sram or is_rodata):
+            continue
+        needle = struct.pack("<I", gd_va)
+        pos = 0
+        matched_d = None
+        while pos < len(golden_ap) - 4:
+            g_ref = golden_ap.find(needle, pos)
+            if g_ref < 0:
+                break
+            pos = g_ref + 4
+            if (g_ref & 3) != 0 or g_ref < 32:
+                continue
+            # Match Thumb code context right before this literal-pool word (try 28B then 16B before)
+            for back, wlen in ((28, 24), (20, 16), (36, 24)):
+                ctx_off = g_ref - back
+                if ctx_off < 0:
+                    continue
+                pv, pm = mask_thumb_stream(golden_ap[ctx_off : ctx_off + wlen], stop_at_ret=False)
+                est_d = estimate_fo_delta("flash", ctx_off)
+                chits = find_masked_matches(target_ap, pv, pm, ctx_off + est_d - 0x40000, ctx_off + est_d + 0x40000, max_hits=16)
+                if not chits:
+                    chits = find_masked_matches(target_ap, pv, pm, 0, len(target_ap), max_hits=16)
+                if chits:
+                    best_c = min(chits, key=lambda h: abs(h - (ctx_off + est_d)))
+                    t_lit_off = best_c + (g_ref - ctx_off)
+                    if 0 <= t_lit_off <= len(target_ap) - 4:
+                        t_va = struct.unpack_from("<I", target_ap, t_lit_off)[0]
+                        if (is_sram and 0x20000000 <= t_va < 0x20400000) or (is_rodata and dbus_base <= t_va < dbus_base + len(target_ap)):
+                            matched_d = t_va
+                            break
+            if matched_d is not None:
+                break
+        if matched_d is not None:
+            data_out[dname] = f"0x{matched_d:08X}"
 
     return {"code": code_out, "data": data_out}, report
 
 
 def write_symbols_h(out_h: Path, target_slug: str, fw_ver: str, syms: dict):
+    tjson = SDK_ROOT / "targets" / target_slug / "target.json"
+    tmeta = json.loads(tjson.read_text(encoding="utf-8")) if tjson.is_file() else {}
+    t_name = tmeta.get("name", target_slug)
+    t_chip = tmeta.get("chip", "BES2700")
+    caps = tmeta.get("capabilities", {})
+    has_insmod = 1 if caps.get("has_insmod") else 0
+    has_dlopen = 1 if caps.get("has_dlopen") else 0
+    guard = f"VELA_SYMBOLS_{target_slug.upper()}_{fw_ver.replace('.', '')}_H"
     lines = [
-        "/* Auto-generated by fw_minor_port.py -- DO NOT EDIT MANUALLY */",
-        f"/* Target: {target_slug}  Firmware: {fw_ver} */",
-        "#ifndef VELA_SYMBOLS_H",
-        "#define VELA_SYMBOLS_H",
+        f"#ifndef {guard}",
+        f"#define {guard}",
+        "",
+        f"/* Auto-generated by fw_minor_port.py for {t_name} fw_{fw_ver} -- DO NOT EDIT MANUALLY */",
         "#include <stdint.h>",
+        "",
+        f'#define VELA_TARGET_NAME_STR       "{t_name}"',
+        f'#define VELA_TARGET_FW_STR         "{fw_ver}"',
+        f'#define VELA_TARGET_CHIP_STR       "{t_chip}"',
+        f"#define VELA_TARGET_HAS_INSMOD     {has_insmod}",
+        f"#define VELA_TARGET_HAS_DLOPEN     {has_dlopen}",
         "",
     ]
     for k, v in sorted(syms["code"].items()):
         lines.append(f"#define VELA_ADDR_{k.upper():40s} ((uintptr_t){v}u)")
     lines.append("")
-    for k, v in sorted(syms["data"].items()):
+    for k, v in sorted(syms.get("data", {}).items()):
         lines.append(f"#define VELA_DATA_{k.upper():40s} ((uintptr_t){v}u)")
     lines.append("")
-    lines.append("#endif /* VELA_SYMBOLS_H */")
+    lines.append(f"#endif /* {guard} */")
     out_h.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -366,6 +547,8 @@ def main():
     ap.add_argument("--golden-syms", required=True, help="Verified golden symbols.json")
     ap.add_argument("--target-bin", required=True, help="Target minor firmware vela_ap.bin")
     ap.add_argument("--ibus", default="0x0C080000", help="Firmware IBUS base address (hex)")
+    ap.add_argument("--call-base", help="Optional call base if symbols.json uses D-Bus (e.g. 0x2C0C0000)")
+    ap.add_argument("--abi", type=int, default=4, help="Target app_abi_version (4=LVGL8, 2=LVGL9)")
     ap.add_argument("--verify-ground-truth", help="Optional known symbols.json to benchmark accuracy against")
     ap.add_argument("--out-dir", help="Optional output dir to write symbols.json and symbols.h")
     ap.add_argument("--slug", default="band9pro", help="Target slug for header comment")
@@ -376,8 +559,9 @@ def main():
     golden_syms = json.loads(Path(args.golden_syms).read_text(encoding="utf-8"))
     target_ap = Path(args.target_bin).read_bytes()
     ibus = int(args.ibus, 16)
+    cbase = int(args.call_base, 16) if args.call_base else None
 
-    ported, report = port_symbols(golden_ap, golden_syms, target_ap, ibus)
+    ported, report = port_symbols(golden_ap, golden_syms, target_ap, ibus, call_base=cbase, abi_version=args.abi)
     n_tot = len(golden_syms["code"])
     n_ok = len(ported["code"])
     n_uniq = sum(1 for r in report.values() if r.get("ok") and r.get("candidates") == 1)

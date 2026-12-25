@@ -51,7 +51,8 @@
       "lv_btn_create": "0x0C25F080",
       "lv_image_create": "0x0C25E480",
       "lv_label_create": "0x0C25E49C",
-      "pm_widgets_remove": "0x0C440524"
+      "pm_widgets_remove": "0x0C440524",
+      "handle_touchpad_left_event": "0x0C450DCC"
     },
     "data": {
       "g_packagemanager_api": "0x200A286C"
@@ -109,7 +110,8 @@
       "screen_turn_off": "0x0C44E798",
       "screen_turn_on": "0x0C450978",
       "snprintf": "0x0C0E8DD8",
-      "syslog": "0x0C0EBB70"
+      "syslog": "0x0C0EBB70",
+      "handle_touchpad_left_event": "0x0C4512F0"
     },
     "data": {
       "g_packagemanager_api": "0x200A28D0"
@@ -167,7 +169,8 @@
       "lv_btn_create": "0x0C25CEE8",
       "lv_image_create": "0x0C25C3A0",
       "lv_label_create": "0x0C25C3BC",
-      "pm_widgets_remove": "0x0C43F7D0"
+      "pm_widgets_remove": "0x0C43F7D0",
+      "handle_touchpad_left_event": "0x0C44FE0C"
     },
     "data": {
       "g_packagemanager_api": "0x200A1D94"
@@ -225,7 +228,8 @@
       "lv_btn_create": "0x0C258E0C",
       "lv_image_create": "0x0C25EBA0",
       "lv_label_create": "0x0C25EBBC",
-      "pm_widgets_remove": "0x0C446584"
+      "pm_widgets_remove": "0x0C446584",
+      "handle_touchpad_left_event": "0x0C44D6DC"
     },
     "data": {
       "g_packagemanager_api": "0x200A1DF0"

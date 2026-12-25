@@ -50,7 +50,8 @@
     "screen_turn_off": "0x0C44E798",
     "screen_turn_on": "0x0C450978",
     "snprintf": "0x0C0E8DD8",
-    "syslog": "0x0C0EBB70"
+    "syslog": "0x0C0EBB70",
+    "handle_touchpad_left_event": "0x0C4512F0"
   },
   "data": {
     "g_packagemanager_api": "0x200A28D0"
