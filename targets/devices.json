@@ -157,7 +157,7 @@
     "loader": "vnap",
     "elf_type": "ET_REL",
     "symbol_tier": "verified_core",
-    "code_symbols": 49,
+    "code_symbols": 51,
     "data_symbols": 1
   },
   {
@@ -183,7 +183,7 @@
     "loader": "vnap",
     "elf_type": "ET_REL",
     "symbol_tier": "verified_core",
-    "code_symbols": 49,
+    "code_symbols": 51,
     "data_symbols": 1
   },
   {

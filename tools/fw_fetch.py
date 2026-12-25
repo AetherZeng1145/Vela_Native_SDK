@@ -34,14 +34,14 @@ TARGET_DEVICES = [
 ]
 
 
-def curl_range(url: str, start: int, end: int) -> bytes:
+def _curl_range_single(url: str, start: int, end: int) -> bytes:
     with tempfile.NamedTemporaryFile(delete=False) as tf:
         tmp = tf.name
     try:
         cmd = [
-            "curl.exe", "-sSL", "--fail",
+            "curl.exe", "-sSL", "--fail", "--ssl-no-revoke",
             "--retry", "5", "--retry-delay", "2",
-            "--connect-timeout", "20", "--max-time", "240",
+            "--connect-timeout", "20", "--max-time", "90",
             "-r", f"{start}-{end}",
             "-o", tmp,
             url,
@@ -53,6 +53,34 @@ def curl_range(url: str, start: int, end: int) -> bytes:
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def curl_range(url: str, start: int, end: int, chunk_size: int = 256 * 1024, workers: int = 6) -> bytes:
+    """Fetch [start, end] inclusive in parallel 256 KB resumable slices."""
+    total = end - start + 1
+    if total <= chunk_size:
+        return _curl_range_single(url, start, end)
+    from concurrent.futures import ThreadPoolExecutor
+    ranges = []
+    pos = start
+    while pos <= end:
+        hi = min(end, pos + chunk_size - 1)
+        ranges.append((pos, hi))
+        pos = hi + 1
+    results = [b""] * len(ranges)
+    done_cnt = 0
+
+    def fetch_one(idx_rng):
+        idx, (lo, hi) = idx_rng
+        return idx, _curl_range_single(url, lo, hi)
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for idx, data in ex.map(fetch_one, enumerate(ranges)):
+            results[idx] = data
+            done_cnt += 1
+            if done_cnt % 4 == 0 or done_cnt == len(ranges):
+                print(f"    chunk {done_cnt}/{len(ranges)} ({sum(len(x) for x in results)/1048576:.2f}/{total/1048576:.2f} MB)", flush=True)
+    return b"".join(results)
 
 
 def parse_zip_cd(tail: bytes, total_size: int):
