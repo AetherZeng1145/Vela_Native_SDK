@@ -43,7 +43,7 @@ TRAMPOLINE_C = r"""
 __attribute__((section(".entry"), used, noinline))
 int _vnap_entry(uint32_t dbus, uint32_t ibus)
 {
-    volatile uint32_t *hdr = (volatile uint32_t *)(dbus + 0x80u);
+    const uint32_t *hdr = (const uint32_t *)(dbus + 0x80u);
     uint32_t init_off  = hdr[0];
     uint32_t reloc_off = hdr[1];
     uint32_t n_data    = hdr[2];
@@ -52,13 +52,9 @@ int _vnap_entry(uint32_t dbus, uint32_t ibus)
     uint32_t bss_end   = hdr[5];
 
     const uint32_t *rel = (const uint32_t *)(dbus + reloc_off);
-    for (uint32_t i = 0; i < n_data; i++) {
-        uint32_t off = rel[i];
-        *(uint32_t *)(dbus + off) += dbus;
-    }
-    for (uint32_t i = 0; i < n_code; i++) {
-        uint32_t off = rel[n_data + i];
-        *(uint32_t *)(dbus + off) += ibus;
+    uint32_t n_tot = n_data + n_code;
+    for (uint32_t i = 0; i < n_tot; i++) {
+        *(uint32_t *)(dbus + rel[i]) += (i < n_data) ? dbus : ibus;
     }
 
     uint32_t *p = (uint32_t *)(dbus + bss_start);
@@ -67,6 +63,13 @@ int _vnap_entry(uint32_t dbus, uint32_t ibus)
         *p++ = 0u;
     }
 
+    /* BES2700iMP/iBP dual-bus PSRAM (0x3Cxxxxxx D-Bus / 0x1Cxxxxxx I-Bus):
+     * Flush 32KB write-back D-Cache (0x07FFC034) so relocated literal pools
+     * reach physical PSRAM, then invalidate I-Cache (0x07FFA038) before jump! */
+    volatile uint32_t *ic = (volatile uint32_t *)0x07FFA000u;
+    ic[0x2034u >> 2] = 1u; /* 0x07FFC034 DCACHE SYNC_ALL */
+    __asm__ volatile ("dsb sy" ::: "memory");
+    ic[0x0038u >> 2] = 1u; /* 0x07FFA038 ICACHE INVALIDATE_ALL */
     __asm__ volatile ("dsb sy\n\tisb sy" ::: "memory");
     int (*init_fn)(void) = (int (*)(void))(ibus + init_off);
     return init_fn();
@@ -120,6 +123,10 @@ void _nsh_vnap_load(void)
     }
     fn_close(fd);
 
+    /* Flush newly loaded .vnap from write-back D-Cache to PSRAM & drop stale I-Cache */
+    *(volatile uint32_t *)0x07FFC034u = 1u;
+    __asm__ volatile ("dsb sy" ::: "memory");
+    *(volatile uint32_t *)0x07FFA038u = 1u;
     __asm__ volatile ("dsb sy\n\tisb sy" ::: "memory");
     uint32_t dbus = (uint32_t)(uintptr_t)buf;
     uint32_t ibus = dbus - 0x20000000u;
@@ -353,6 +360,9 @@ def build_vnap(elf_path: Path, out_vnap: Path, sym_json: Path = None, device_pat
             for off in range(0, len(path_bytes), 4):
                 w = struct.unpack_from("<I", path_bytes, off)[0]
                 lines.append(f"mw {0x3DFFFF00 + off:08x}={w:08x}")
+            # Sync BES2700 write-back D-Cache & invalidate I-Cache before exec on I-Bus
+            lines.append("mw 07ffc034=00000001")
+            lines.append("mw 07ffa038=00000001")
             # Execute stub on PSRAM I-Bus (Thumb bit 0 = 1)
             lines.append("exec 0x1dfffc01")
             lines.append("mw 3dfffef8")
